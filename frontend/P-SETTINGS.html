@@ -1,0 +1,244 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>设置 - AI访谈智能体</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    
+    <!-- 引入全局工具函数 -->
+    <script src="global.js"></script>
+    <!-- 引入认证工具类 -->
+    <script src="auth.js"></script>
+    <!-- 引入API请求封装 -->
+    <script src="api.js"></script>
+
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    colors: {
+                        primary: '#2563eb', secondary: '#64748b', success: '#10b981', danger: '#ef4444',
+                        info: '#06b6d4', 'bg-light': '#f8fafc', 'card-bg': '#ffffff', 'border-light': '#e2e8f0'
+                    },
+                    boxShadow: {
+                        'card': '0 1px 3px 0 rgba(0, 0, 0, 0.1), 0 1px 2px 0 rgba(0, 0, 0, 0.06)',
+                        'card-hover': '0 10px 15px -3px rgba(0, 0, 0, 0.1), 0 4px 6px -2px rgba(0, 0, 0, 0.05)'
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
+        .setting-item { transition: background-color 0.2s ease; }
+        .setting-item:hover { background-color: #f8fafc; }
+    </style>
+</head>
+<body class="bg-bg-light font-sans min-h-screen flex flex-col">
+
+    <!-- 顶部导航栏 (Web 布局) -->
+    <header class="bg-white border-b border-border-light px-6 py-4 sticky top-0 z-50">
+        <div class="max-w-5xl mx-auto flex justify-between items-center">
+            <div class="flex items-center gap-2 cursor-pointer" onclick="window.location.href='P-HOME.html'">
+                <div class="w-8 h-8 bg-primary rounded-lg flex items-center justify-center text-white font-bold">AI</div>
+                <h1 class="text-xl font-bold text-gray-800">AI访谈智能体</h1>
+            </div>
+            
+            <div class="flex items-center space-x-6">
+                <nav class="hidden md:flex space-x-6 text-sm font-medium text-gray-600">
+                    <a href="P-HOME.html" class="hover:text-primary transition-colors">工作台</a>
+                    <a href="P-OUTLINE_LIST.html" class="hover:text-primary transition-colors">我的提纲</a>
+                    <a href="P-INTERVIEW_LIST.html" class="hover:text-primary transition-colors">访谈数据</a>
+                </nav>
+
+                <div class="h-6 w-px bg-gray-200 hidden md:block"></div>
+
+                <div class="flex items-center gap-3">
+                    <span id="username-display" class="text-sm font-bold text-gray-800 hidden sm:block">User</span>
+                    <!-- 修改处：将退出按钮改为设置按钮 -->
+                    <button onclick="window.location.href='P-SETTINGS.html'" class="w-9 h-9 rounded-full bg-gray-100 hover:bg-gray-200 hover:text-primary flex items-center justify-center transition-colors" title="设置">
+                        <i class="fas fa-cog"></i>
+                    </button>
+                </div>
+            </div>
+        </div>
+    </header>
+
+    <!-- 主要内容区域 -->
+    <main class="max-w-3xl mx-auto px-6 py-8 w-full flex-1">
+        
+        <div class="mb-8">
+            <h2 class="text-2xl font-bold text-gray-800">系统设置</h2>
+            <p class="text-gray-500 mt-1 text-sm">管理您的账户偏好和应用选项</p>
+        </div>
+
+        <div class="space-y-6">
+            
+            <!-- 通用设置 -->
+            <section class="bg-white rounded-2xl shadow-sm border border-gray-200 overflow-hidden">
+                <div class="px-6 py-4 border-b border-gray-100 bg-gray-50/50">
+                    <h3 class="font-bold text-gray-700 flex items-center gap-2">
+                        <i class="fas fa-sliders-h text-primary"></i> 通用设置
+                    </h3>
+                </div>
+                
+                <div class="divide-y divide-gray-100">
+                    <!-- 通知 -->
+                    <div class="setting-item p-5 flex items-center justify-between">
+                        <div class="flex items-center gap-4">
+                            <div class="w-10 h-10 bg-blue-50 text-blue-600 rounded-xl flex items-center justify-center">
+                                <i class="fas fa-bell"></i>
+                            </div>
+                            <div>
+                                <p class="font-medium text-gray-800">消息通知</p>
+                                <p class="text-xs text-gray-500">接收访谈进度和状态更新</p>
+                            </div>
+                        </div>
+                        <label class="relative inline-flex items-center cursor-pointer">
+                            <input type="checkbox" class="sr-only peer" checked onchange="toggleNotify(this)">
+                            <div class="w-11 h-6 bg-gray-200 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-primary"></div>
+                        </label>
+                    </div>
+
+                    <!-- 缓存 -->
+                    <div class="setting-item p-5 flex items-center justify-between cursor-pointer" onclick="clearCache()">
+                        <div class="flex items-center gap-4">
+                            <div class="w-10 h-10 bg-orange-50 text-orange-500 rounded-xl flex items-center justify-center">
+                                <i class="fas fa-broom"></i>
+                            </div>
+                            <div>
+                                <p class="font-medium text-gray-800">清理缓存</p>
+                                <p class="text-xs text-gray-500">释放本地存储空间</p>
+                            </div>
+                        </div>
+                        <div class="flex items-center gap-2">
+                            <span id="cache-size" class="text-sm text-gray-400">12.5 MB</span>
+                            <i class="fas fa-chevron-right text-gray-300 text-xs"></i>
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- 账户与安全 -->
+            <section class="bg-white rounded-2xl shadow-sm border border-gray-200 overflow-hidden">
+                <div class="px-6 py-4 border-b border-gray-100 bg-gray-50/50">
+                    <h3 class="font-bold text-gray-700 flex items-center gap-2">
+                        <i class="fas fa-shield-alt text-green-600"></i> 账户与安全
+                    </h3>
+                </div>
+                
+                <div class="divide-y divide-gray-100">
+                    <div class="setting-item p-5 flex items-center justify-between cursor-pointer" onclick="window.location.href='P-USER_PROFILE.html'">
+                        <div class="flex items-center gap-4">
+                            <div class="w-10 h-10 bg-green-50 text-green-600 rounded-xl flex items-center justify-center">
+                                <i class="fas fa-user-edit"></i>
+                            </div>
+                            <div>
+                                <p class="font-medium text-gray-800">个人资料</p>
+                                <p class="text-xs text-gray-500">修改用户名、邮箱和密码</p>
+                            </div>
+                        </div>
+                        <i class="fas fa-chevron-right text-gray-300 text-xs"></i>
+                    </div>
+
+                    <div class="setting-item p-5 flex items-center justify-between cursor-pointer" onclick="alert('隐私政策页面开发中')">
+                        <div class="flex items-center gap-4">
+                            <div class="w-10 h-10 bg-purple-50 text-purple-600 rounded-xl flex items-center justify-center">
+                                <i class="fas fa-lock"></i>
+                            </div>
+                            <div>
+                                <p class="font-medium text-gray-800">隐私政策</p>
+                                <p class="text-xs text-gray-500">查看数据使用协议</p>
+                            </div>
+                        </div>
+                        <i class="fas fa-chevron-right text-gray-300 text-xs"></i>
+                    </div>
+                </div>
+            </section>
+
+            <!-- 退出登录区 -->
+            <section>
+                <button onclick="openLogoutModal()" class="w-full bg-white border border-red-100 text-red-500 font-bold py-4 rounded-2xl shadow-sm hover:bg-red-50 hover:border-red-200 transition-all flex items-center justify-center gap-2">
+                    <i class="fas fa-sign-out-alt"></i> 退出登录
+                </button>
+                <p class="text-center text-xs text-gray-400 mt-4">AI Interview Agent v1.0.0</p>
+            </section>
+
+        </div>
+    </main>
+
+    <!-- 退出确认弹窗 -->
+    <div id="logout-modal" class="fixed inset-0 z-50 hidden flex items-center justify-center bg-black/50 backdrop-blur-sm">
+        <div class="bg-white rounded-2xl p-6 w-full max-w-sm shadow-2xl transform transition-all scale-100">
+            <div class="text-center">
+                <div class="w-14 h-14 bg-red-100 rounded-full flex items-center justify-center mx-auto mb-4 text-danger text-2xl">
+                    <i class="fas fa-power-off"></i>
+                </div>
+                <h3 class="text-lg font-bold text-gray-900 mb-2">确认退出？</h3>
+                <p class="text-sm text-gray-500 mb-6">退出后需要重新登录才能管理您的项目。</p>
+                <div class="flex gap-3">
+                    <button onclick="closeLogoutModal()" class="flex-1 py-2.5 border border-gray-300 rounded-xl text-gray-600 font-medium hover:bg-gray-50">取消</button>
+                    <button onclick="Auth.logout()" class="flex-1 py-2.5 bg-danger text-white rounded-xl font-medium hover:bg-red-600">退出</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- 提示 Toast -->
+    <div id="toast" class="fixed top-24 left-1/2 transform -translate-x-1/2 bg-gray-800 text-white px-6 py-3 rounded-lg shadow-xl z-50 transition-opacity duration-300 opacity-0 pointer-events-none flex items-center gap-2">
+        <i class="fas fa-check-circle text-green-400"></i>
+        <span id="toast-msg">操作成功</span>
+    </div>
+
+    <script>
+        document.addEventListener('DOMContentLoaded', function() {
+            // 1. 认证检查
+            Auth.requireAuth();
+            const username = Auth.getUsername();
+            if(username) document.getElementById('username-display').innerText = username;
+        });
+
+        // 交互逻辑
+        function toggleNotify(checkbox) {
+            showToast(checkbox.checked ? '通知已开启' : '通知已关闭');
+        }
+
+        function clearCache() {
+            const sizeEl = document.getElementById('cache-size');
+            const originalText = sizeEl.innerText;
+            
+            sizeEl.innerHTML = '<i class="fas fa-circle-notch fa-spin"></i>';
+            
+            setTimeout(() => {
+                sizeEl.innerText = '0 MB';
+                showToast('缓存清理完成');
+                
+                // 3秒后重置显示，模拟重新积累
+                setTimeout(() => { sizeEl.innerText = '0.5 KB'; }, 3000);
+            }, 800);
+        }
+
+        function openLogoutModal() {
+            document.getElementById('logout-modal').classList.remove('hidden');
+        }
+
+        function closeLogoutModal() {
+            document.getElementById('logout-modal').classList.add('hidden');
+        }
+
+        function showToast(msg) {
+            const toast = document.getElementById('toast');
+            document.getElementById('toast-msg').innerText = msg;
+            toast.classList.remove('opacity-0');
+            setTimeout(() => toast.classList.add('opacity-0'), 2000);
+        }
+
+        // 点击背景关闭弹窗
+        document.getElementById('logout-modal').addEventListener('click', function(e) {
+            if (e.target === this) closeLogoutModal();
+        });
+    </script>
+</body>
+</html>

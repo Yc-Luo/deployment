@@ -1,0 +1,950 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>学术访谈邀请</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <script src="global.js"></script>
+    <script src="auth.js"></script>
+    <script src="api.js"></script>
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    colors: {
+                        primary: '#2563eb',
+                        secondary: '#64748b',
+                        success: '#10b981',
+                        bg: '#f8fafc'
+                    },
+                    animation: {
+                        'pulse-slow': 'pulse 3s cubic-bezier(0.4, 0, 0.6, 1) infinite',
+                        'wave': 'wave 1.5s infinite',
+                        'fade-in': 'fadeIn 0.5s ease-out forwards',
+                        'slide-up': 'slideUp 0.3s ease-out forwards'
+                    },
+                    keyframes: {
+                        wave: {
+                            '0%': { transform: 'scale(0.95)', boxShadow: '0 0 0 0 rgba(37, 99, 235, 0.7)' },
+                            '70%': { transform: 'scale(1.1)', boxShadow: '0 0 0 20px rgba(37, 99, 235, 0)' },
+                            '100%': { transform: 'scale(0.95)', boxShadow: '0 0 0 0 rgba(37, 99, 235, 0)' }
+                        },
+                        fadeIn: {
+                            '0%': { opacity: '0' },
+                            '100%': { opacity: '1' }
+                        },
+                        slideUp: {
+                            '0%': { transform: 'translateY(20px)', opacity: '0' },
+                            '100%': { transform: 'translateY(0)', opacity: '1' }
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; -webkit-tap-highlight-color: transparent; }
+        
+        /* 隐藏滚动条 */
+        .no-scrollbar::-webkit-scrollbar { display: none; }
+        .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+
+        /* 聊天气泡 */
+        .chat-bubble { max-width: 85%; padding: 12px 16px; border-radius: 18px; position: relative; line-height: 1.5; font-size: 15px; box-shadow: 0 1px 2px rgba(0,0,0,0.05); }
+        .chat-bubble.ai { background-color: #ffffff; color: #1f2937; border-top-left-radius: 4px; }
+        .chat-bubble.user { background-color: #2563eb; color: white; border-top-right-radius: 4px; }
+        
+        /* 录音按钮波纹 */
+        .recording-wave {
+            position: absolute; width: 100%; height: 100%; border-radius: 50%;
+            border: 2px solid #2563eb; opacity: 0; pointer-events: none;
+        }
+        .recording .recording-wave { animation: wave 2s infinite; opacity: 1; }
+
+        /* 进度条动画 */
+        .progress-bar { transition: width 0.5s ease-out; }
+    </style>
+</head>
+<body class="bg-bg h-screen overflow-hidden flex flex-col text-gray-800">
+
+    <!-- ========================================== -->
+    <!-- 1. P-GUEST_WAITING: 等待/准备页 -->
+    <!-- ========================================== -->
+    <div id="page-waiting" class="flex-1 flex flex-col h-full bg-white relative z-30 transition-transform duration-500">
+        <!-- 顶部背景装饰 -->
+        <div class="h-48 bg-gradient-to-b from-blue-50 to-white w-full absolute top-0 left-0 z-0"></div>
+
+        <div class="flex-1 flex flex-col z-10 px-6 pt-12 pb-6 overflow-y-auto no-scrollbar">
+            <!-- 项目 Logo/名称 -->
+            <div class="text-center mb-8 animate-fade-in">
+                <div class="w-16 h-16 bg-white rounded-2xl shadow-md flex items-center justify-center mx-auto mb-4 text-primary text-3xl border border-gray-100">
+                    <i class="fas fa-university"></i>
+                </div>
+                <h1 class="text-2xl font-bold text-gray-900 mb-1">大学生职业规划调研</h1>
+            </div>
+
+            <!-- AI 形象卡片 -->
+            <div class="bg-white rounded-2xl shadow-lg border border-gray-100 p-6 mb-6 animate-slide-up" style="animation-delay: 0.1s;">
+                <div class="flex items-center gap-4 mb-4">
+                    <div class="w-14 h-14 rounded-full bg-blue-100 flex items-center justify-center text-2xl relative">
+                        <!-- 图标替换：使用 FontAwesome -->
+                        <i class="fas fa-user-tie text-primary"></i>
+                        <div class="absolute bottom-0 right-0 w-4 h-4 bg-green-500 border-2 border-white rounded-full"></div>
+                    </div>
+                    <div>
+                        <h3 class="font-bold text-lg">AI 访谈助手·李教授</h3>
+                        <p class="text-xs text-blue-600 bg-blue-50 px-2 py-0.5 rounded-full inline-block mt-1">专业严谨</p>
+                    </div>
+                </div>
+                <div class="bg-gray-50 rounded-xl p-3 relative">
+                    <div class="absolute -top-1 left-6 w-3 h-3 bg-gray-50 transform rotate-45 border-l border-t border-gray-100"></div>
+                    <p class="text-sm text-gray-600 leading-relaxed">
+                        “您好！我是本次研究设定的AI访谈助理。稍后我将根据提纲与您进行约 15 分钟的交流。请放松心情，就像平时聊天一样。”
+                    </p>
+                </div>
+            </div>
+
+            <!-- 访谈说明 -->
+            <div class="space-y-4 animate-slide-up" style="animation-delay: 0.2s;">
+                <div class="flex items-start gap-3">
+                    <div class="w-8 h-8 rounded-full bg-green-50 text-green-600 flex items-center justify-center flex-shrink-0 mt-0.5">
+                        <i class="fas fa-shield-alt text-sm"></i>
+                    </div>
+                    <div>
+                        <h4 class="font-bold text-sm">隐私保护</h4>
+                        <p class="text-xs text-gray-500 mt-0.5">您的回答仅用于学术研究分析，所有个人信息将严格保密，不会对外公开。</p>
+                    </div>
+                </div>
+                <div class="flex items-start gap-3">
+                    <div class="w-8 h-8 rounded-full bg-orange-50 text-orange-600 flex items-center justify-center flex-shrink-0 mt-0.5">
+                        <i class="fas fa-volume-up text-sm"></i>
+                    </div>
+                    <div>
+                        <h4 class="font-bold text-sm">环境要求</h4>
+                        <p class="text-xs text-gray-500 mt-0.5">请确保您处于相对安静的环境中，以便 AI 能清晰识别您的语音。</p>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- 底部操作区 -->
+        <div class="p-6 bg-white border-t border-gray-100 z-10">
+            <!-- 麦克风检测状态 -->
+            <div id="mic-check-status" class="flex items-center justify-center gap-2 mb-4 text-sm text-gray-500 transition-all">
+                <i class="fas fa-microphone-slash"></i> 麦克风权限未检测
+            </div>
+
+            <button id="btn-start-check" onclick="startMicCheck()" class="w-full bg-primary text-white rounded-xl py-4 font-bold text-lg shadow-lg shadow-blue-200 active:scale-95 transition-all">
+                开始检测并进入
+            </button>
+        </div>
+    </div>
+
+    <!-- ========================================== -->
+    <!-- 2. P-GUEST_INTERVIEW: 访谈进行页 -->
+    <!-- ========================================== -->
+    <div id="page-interview" class="fixed inset-0 bg-gray-50 z-20 flex flex-col translate-x-full transition-transform duration-300">
+        
+        <!-- 顶部导航 -->
+        <header class="bg-white px-4 py-3 flex justify-between items-center shadow-sm z-20">
+            <div class="flex items-center gap-2">
+                <div class="w-8 h-8 rounded-full bg-blue-100 flex items-center justify-center text-sm">
+                    <!-- 图标替换 -->
+                    <i class="fas fa-user-tie text-primary"></i>
+                </div>
+                <div class="flex flex-col">
+                    <span class="text-sm font-bold text-gray-800">AI 李教授</span>
+                    <span class="text-[10px] text-green-600 flex items-center gap-1">
+                        <span class="w-1.5 h-1.5 rounded-full bg-green-500 animate-pulse"></span> 正在聆听
+                    </span>
+                </div>
+            </div>
+            <button onclick="toggleVoiceCall()" class="text-gray-400 hover:text-primary px-2 py-1 transition-colors">
+                <i class="fas fa-phone"></i>
+            </button>
+            <button onclick="confirmTerminate()" class="text-gray-400 hover:text-red-500 px-2 py-1 transition-colors">
+                <i class="fas fa-power-off"></i>
+            </button>
+        </header>
+
+        <!-- 聊天区域 -->
+        <main id="chat-container" class="flex-1 overflow-y-auto p-4 space-y-6 no-scrollbar pb-32">
+            <!-- 历史记录占位 -->
+            <div id="interview-start-time" class="text-center text-xs text-gray-400 my-4">访谈开始 - </div>
+        </main>
+
+        <!-- 底部输入控制区 -->
+        <footer class="bg-white border-t border-gray-100 p-4 pb-8 absolute bottom-0 w-full z-20 transition-all duration-300" id="input-footer">
+            
+            <!-- 模式切换栏 -->
+            <div class="flex justify-center mb-4 relative">
+                <div id="input-mode-tip" class="text-xs text-gray-400 absolute -top-8 bg-gray-800 text-white px-3 py-1 rounded-full opacity-0 transition-opacity">
+                    松开手指发送
+                </div>
+            </div>
+
+            <!-- 语音模式 UI -->
+            <div id="voice-ui" class="flex flex-col items-center w-full transition-opacity duration-200">
+                <button 
+                    id="btn-hold-talk"
+                    class="w-full h-14 bg-blue-50 text-primary font-bold rounded-full flex items-center justify-center gap-2 active:bg-blue-100 active:scale-[0.98] transition-all relative overflow-hidden select-none touch-none focus:outline-none focus:ring-0"
+                >
+                    <div class="recording-wave"></div>
+                    <i class="fas fa-microphone"></i>
+                    <span id="btn-hold-text">按住 说话</span>
+                </button>
+            </div>
+
+            <!-- 文字模式 UI (默认隐藏) -->
+            <div id="text-ui" class="hidden flex items-end gap-2 w-full">
+                <div class="flex-1 bg-gray-100 rounded-xl px-4 py-2">
+                    <textarea id="text-input" rows="1" class="w-full bg-transparent border-none outline-none text-sm resize-none max-h-24 py-1" placeholder="请输入回答..."></textarea>
+                </div>
+                <button onclick="sendTextMessage()" class="w-10 h-10 bg-primary text-white rounded-full flex items-center justify-center shadow-md active:scale-95">
+                    <i class="fas fa-paper-plane text-sm"></i>
+                </button>
+            </div>
+
+            <!-- 切换按钮 -->
+            <div class="absolute left-6 top-6">
+                <button onclick="toggleInputMode()" class="text-gray-400 hover:text-primary transition-colors p-2">
+                    <i id="mode-icon" class="fas fa-keyboard text-xl"></i>
+                </button>
+            </div>
+
+        </footer>
+    </div>
+
+    <!-- ========================================== -->
+    <!-- 3. P-GUEST_END: 结束/感谢页 -->
+    <!-- ========================================== -->
+    <div id="page-end" class="fixed inset-0 bg-white z-40 flex flex-col items-center justify-center px-8 translate-y-full transition-transform duration-500">
+        
+        <!-- 上传状态 -->
+        <div id="upload-status" class="w-full max-w-xs text-center mb-8">
+            <div class="w-20 h-20 bg-blue-50 rounded-full flex items-center justify-center mx-auto mb-6 relative">
+                <i id="status-icon" class="fas fa-cloud-upload-alt text-3xl text-primary animate-bounce"></i>
+                <svg class="absolute top-0 left-0 w-full h-full transform -rotate-90">
+                    <circle cx="40" cy="40" r="38" stroke="#e2e8f0" stroke-width="4" fill="none"/>
+                    <circle id="upload-circle" cx="40" cy="40" r="38" stroke="#2563eb" stroke-width="4" fill="none" stroke-dasharray="240" stroke-dashoffset="240" class="transition-all duration-1000"/>
+                </svg>
+            </div>
+            <h2 id="status-title" class="text-xl font-bold text-gray-900 mb-2">正在保存记录...</h2>
+            <p id="status-desc" class="text-sm text-gray-500">请勿关闭页面，数据加密上传中</p>
+        </div>
+
+        <!-- 成功后的内容 (默认隐藏) -->
+        <div id="success-content" class="w-full max-w-sm hidden flex-col items-center animate-fade-in">
+            <div class="w-20 h-20 bg-green-100 rounded-full flex items-center justify-center mb-6">
+                <i class="fas fa-check text-4xl text-success"></i>
+            </div>
+            <h2 class="text-2xl font-bold text-gray-900 mb-2">感谢参与！</h2>
+            
+            <div class="bg-gray-50 rounded-xl p-4 text-center mb-8 w-full border border-gray-100">
+                <div class="w-10 h-10 rounded-full bg-white mx-auto -mt-4 mb-2 shadow-sm flex items-center justify-center text-lg">
+                    <!-- 图标替换 -->
+                    <i class="fas fa-user-tie text-primary"></i>
+                </div>
+                <p class="text-sm text-gray-600 italic">"您的回答非常有见地！特别是关于实习经历的部分，对我们的研究帮助很大。祝您未来职业发展顺利！"</p>
+            </div>
+
+            <!-- 联系方式 -->
+            <div class="text-center mb-8">
+                <p class="text-xs text-gray-400 uppercase tracking-wider mb-2">研究者联系方式</p>
+                <p class="text-sm text-gray-700 font-medium"><i class="far fa-envelope mr-1"></i> ycluo@nenu.edu.cn</p>
+            </div>
+
+            <!-- 按钮组 -->
+            <div class="w-full space-y-3">
+                <button onclick="openShareModal()" class="w-full py-3 bg-white border border-gray-200 text-gray-700 rounded-xl font-medium hover:bg-gray-50 transition-colors flex items-center justify-center gap-2">
+                    <i class="fas fa-share-alt"></i> 分享给同学
+                </button>
+                <button onclick="closeWindow()" class="w-full py-3 bg-gray-900 text-white rounded-xl font-medium hover:bg-black transition-colors">
+                    关闭页面
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- 终止确认弹窗 -->
+    <div id="terminate-modal" class="fixed inset-0 z-50 bg-black/50 hidden items-center justify-center backdrop-blur-sm p-4">
+        <div class="bg-white rounded-2xl w-full max-w-xs p-6 text-center shadow-2xl transform scale-95 transition-transform">
+            <div class="w-12 h-12 bg-red-100 rounded-full flex items-center justify-center mx-auto mb-4">
+                <i class="fas fa-exclamation text-red-500 text-xl"></i>
+            </div>
+            <h3 class="text-lg font-bold text-gray-900 mb-2">确定要结束访谈吗？</h3>
+            <p class="text-sm text-gray-500 mb-6">当前进度已保存，但提前结束可能导致数据不完整。</p>
+            <div class="flex gap-3">
+                <button onclick="closeTerminateModal()" class="flex-1 py-2.5 border border-gray-200 rounded-xl text-gray-600 font-medium">取消</button>
+                <button onclick="goToEndPage()" class="flex-1 py-2.5 bg-red-500 text-white rounded-xl font-medium">结束</button>
+            </div>
+        </div>
+    </div>
+    
+    <!-- 分享链接模态框 -->
+    <div id="share-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/50 backdrop-blur-sm p-4">
+        <div class="bg-white rounded-2xl shadow-2xl w-full max-w-md p-6">
+            <div class="flex justify-between items-center mb-4">
+                <h3 class="text-lg font-bold text-gray-900">分享访谈链接</h3>
+                <button onclick="closeShareModal()" class="text-gray-400 hover:text-gray-600 transition-colors">
+                    <i class="fas fa-times text-lg"></i>
+                </button>
+            </div>
+            <div class="bg-gray-50 rounded-xl p-4 mb-4">
+                <input type="text" id="share-link-input" class="w-full bg-white border border-gray-200 rounded-lg px-3 py-2 text-sm font-mono break-all" readonly value="">
+            </div>
+            <button onclick="copyShareLink()" class="w-full bg-primary text-white py-3 rounded-xl font-bold hover:bg-blue-700 transition-colors flex items-center justify-center gap-2">
+                <i class="fas fa-copy"></i> 复制链接
+            </button>
+        </div>
+    </div>
+
+    <script>
+        // --- 核心配置 ---
+        // 从 URL 参数获取 Project ID，这是进入访谈的“钥匙”
+        const projectId = getUrlParam('projectId');
+        // 从 URL 参数获取 Session ID，如果没有则从 localStorage 获取
+        let currentSessionId = getUrlParam('sessionId') || localStorage.getItem('interviewSessionId');
+        
+        // 生成或获取访客唯一UUID
+        let visitorUuid = localStorage.getItem('visitorUuid');
+        if (!visitorUuid) {
+            // 生成唯一UUID
+            visitorUuid = 'uuid-' + Date.now() + '-' + Math.random().toString(36).substring(2, 15) + Math.random().toString(36).substring(2, 15);
+            // 存储到localStorage
+            localStorage.setItem('visitorUuid', visitorUuid);
+        }
+        
+        let projectInfo = null; // 存储项目信息
+        let aiConfig = null; // 存储AI配置信息
+
+        // --- 0. 初始化会话 --- 
+        async function initSession() {
+            console.log("开始初始化会话");
+            console.log("projectId:", projectId);
+            console.log("currentSessionId:", currentSessionId);
+            
+            if (!projectId) {
+                const error = new Error("链接无效：缺少 Project ID");
+                console.error("初始化会话失败:", error);
+                showToast(`获取访谈信息失败: ${error.message}`, 'error');
+                return;
+            }
+
+            try {
+                // 先获取项目信息和AI配置信息
+                await fetchProjectAndAIConfig();
+                
+                // 如果没有会话ID，请求后端生成新的会话ID
+                if (!currentSessionId) {
+                    console.log("正在请求创建新会话...");
+                    const resData = await api.post('/sessions/', {
+                        project_id: projectId,
+                        visitor_uuid: visitorUuid, // 传递访客唯一UUID
+                        interviewee_info: {
+                            userAgent: navigator.userAgent,
+                            screen: `${window.screen.width}x${window.screen.height}`,
+                            visitor_uuid: visitorUuid // 同时在interviewee_info中也包含UUID
+                        }
+                    });
+                    currentSessionId = resData.session_id;
+                    console.log("新会话创建成功:", currentSessionId);
+                    
+                    // 将会话ID存储在 localStorage 中
+                    localStorage.setItem('interviewSessionId', currentSessionId);
+                    
+                    // 更新URL，添加会话ID参数
+                    const url = new URL(window.location.href);
+                    url.searchParams.set('sessionId', currentSessionId);
+                    window.history.replaceState({}, '', url);
+                }
+            } catch (error) {
+                console.error("初始化会话失败:", error);
+                console.error("错误详情:", error.stack);
+                showToast(`初始化会话失败: ${error.message}`, 'error');
+            }
+        }
+
+        // --- 0. 获取项目信息和AI配置信息 ---        
+async function fetchProjectAndAIConfig() {
+            try {
+                // 获取项目信息
+                console.log("开始请求项目信息...");
+                let projectResponse = await api.get(`/projects/${projectId}`);
+                // 从响应中提取数据（处理不同的API响应格式）
+                projectInfo = projectResponse.data || projectResponse;
+                console.log("项目信息获取成功:", projectInfo);
+
+                // 获取AI配置信息
+                console.log("开始请求AI配置信息...");
+                console.log("ai_config_id:", projectInfo.ai_config_id);
+                let aiConfigResponse = await api.get(`/ai-configs/${projectInfo.ai_config_id}`);
+                // 从响应中提取数据
+                aiConfig = aiConfigResponse.data || aiConfigResponse;
+                console.log("AI配置信息获取成功:", aiConfig);
+
+                // 更新页面显示
+                updateInterviewInfo();
+                console.log("访谈信息更新完成");
+            } catch (error) {
+                console.error("获取项目信息失败:", error);
+                console.error("错误详情:", error.stack);
+                showToast(`获取访谈信息失败: ${error.message}`, 'error');
+            }
+        }
+
+        // 更新访谈信息显示
+        function updateInterviewInfo() {
+            if (!projectInfo || !aiConfig) return;
+
+            // 1. 更新访谈标题（与提纲标题同步）
+            const titleEl = document.querySelector('#page-waiting h1');
+            if (titleEl) titleEl.textContent = projectInfo.outline_title || '未命名访谈';
+
+
+            // 2. 更新AI访谈助手信息
+            // 更新AI名称
+            const aiNameEl = document.querySelector('#page-waiting h3');
+            if (aiNameEl) aiNameEl.textContent = `AI 访谈助手·${aiConfig.name}`;
+
+            // 更新AI语言风格
+            const aiStyleEl = document.querySelector('#page-waiting h3 + p');
+            if (aiStyleEl) {
+                aiStyleEl.textContent = aiConfig.role_settings.tone || '专业严谨';
+            }
+
+            // 更新AI开场白
+            const aiIntroEl = document.querySelector('#page-waiting .bg-gray-50 p-3 p');
+            if (aiIntroEl && aiConfig.role_settings.opening_text) {
+                aiIntroEl.textContent = aiConfig.role_settings.opening_text;
+            }
+
+            // 更新AI头像
+            const aiAvatarEl = document.querySelector('#page-waiting .w-14.h-14 i');
+            if (aiAvatarEl) {
+                // 根据avatar_id选择不同的图标
+                const avatarIconMap = {
+                    'blue': 'fas fa-user-tie',
+                    'green': 'fas fa-user-graduate',
+                    'purple': 'fas fa-robot',
+                    'orange': 'fas fa-smile'
+                };
+                const iconClass = avatarIconMap[aiConfig.role_settings.avatar_id] || 'fas fa-user-tie';
+                aiAvatarEl.className = `${iconClass} text-primary`;
+            }
+        }
+
+        // --- 1. 麦克风检测与会话创建 (核心修改部分) ---        
+async function startMicCheck() {
+            const statusEl = document.getElementById('mic-check-status');
+            const btn = document.getElementById('btn-start-check');
+            
+            // 步骤 1: UI 变为加载状态
+            btn.disabled = true;
+            btn.innerHTML = '<i class="fas fa-circle-notch fa-spin"></i> 连接访谈服务器...';
+
+            try {
+                if (!projectId) throw new Error("链接无效：缺少 Project ID");
+
+                // 确保项目信息和AI配置已获取
+                if (!projectInfo || !aiConfig) {
+                    console.log("项目信息或AI配置未获取，正在尝试获取...");
+                    await fetchProjectAndAIConfig();
+                }
+
+                // 步骤 2: 如果没有会话ID，向后端申请 Session
+                if (!currentSessionId) {
+                    console.log("正在请求创建 Session...");
+                    const resData = await api.post('/sessions/', {
+                        project_id: projectId,
+                        visitor_uuid: visitorUuid, // 传递访客唯一UUID
+                        interviewee_info: {
+                            userAgent: navigator.userAgent,
+                            screen: `${window.screen.width}x${window.screen.height}`,
+                            visitor_uuid: visitorUuid // 同时在interviewee_info中也包含UUID
+                        }
+                    });
+                    
+                    // 步骤 3: 获取 Session ID
+                    currentSessionId = resData.session_id;
+                    console.log("Session Created:", currentSessionId);
+                    
+                    // 将会话ID存储在 localStorage 中
+                    localStorage.setItem('interviewSessionId', currentSessionId);
+                    
+                    // 更新URL，添加会话ID参数
+                    const url = new URL(window.location.href);
+                    url.searchParams.set('sessionId', currentSessionId);
+                    window.history.replaceState({}, '', url);
+                }
+
+                // 步骤 4: 播放UI动画 (保持流畅的体验)
+                btn.innerHTML = '<i class="fas fa-microphone"></i> 检测环境噪音...';
+                await new Promise(r => setTimeout(r, 1000));
+                
+                statusEl.innerHTML = '<i class="fas fa-check-circle text-green-500"></i> 环境正常 | 已连接';
+                statusEl.classList.add('text-green-600');
+                statusEl.classList.remove('text-gray-500');
+                
+                btn.innerHTML = '检测通过，正在进入...';
+                await new Promise(r => setTimeout(r, 800));
+
+                // 步骤 5: 跳转
+                goToInterviewPage();
+
+            } catch (error) {
+                console.error(error);
+                showToast(`无法开始访谈: ${error.message}\n请确认后端服务已启动 (uvicorn) 且 Project ID 正确。`, 'error');
+                btn.disabled = false;
+                btn.innerHTML = '重试';
+            }
+        }
+
+        // --- 2. 页面切换逻辑 ---
+        function goToInterviewPage() {
+            // 隐藏等待页
+            const waitingPage = document.getElementById('page-waiting');
+            waitingPage.classList.add('hidden');
+            
+            // 显示访谈进行页
+            const interviewPage = document.getElementById('page-interview');
+            interviewPage.classList.remove('translate-x-full');
+            
+            // 设置当前时间为访谈开始时间
+            const now = new Date();
+            const timeStr = now.toLocaleTimeString('zh-CN', { hour: '2-digit', minute: '2-digit' });
+            const startTimeEl = document.getElementById('interview-start-time');
+            if (startTimeEl) {
+                startTimeEl.textContent = `访谈开始 - ${timeStr}`;
+            }
+            
+            // 更新访谈进行页的AI信息
+            updateInterviewPageAIInfo();
+            
+            // 模拟进入后的首条消息延迟
+            setTimeout(() => {
+                appendSystemMsg("已连接到 AI 访谈助手");
+                // 触发 AI 的开场白
+                const openingText = aiConfig?.role_settings?.opening_text || "同学你好，我是AI访谈助手。很高兴今天能和你聊聊。";
+                appendAIMessage(openingText);
+            }, 800);
+        }
+
+        // 更新访谈进行页的AI信息
+        function updateInterviewPageAIInfo() {
+            if (!aiConfig) return;
+
+            // 更新AI名称
+            const aiNameEl = document.querySelector('#page-interview .text-sm.font-bold.text-gray-800');
+            if (aiNameEl) aiNameEl.textContent = `AI ${aiConfig.name}`;
+
+            // 更新AI头像
+            const aiAvatarEl = document.querySelector('#page-interview .w-8.h-8 i');
+            if (aiAvatarEl) {
+                // 根据avatar_id选择不同的图标
+                const avatarIconMap = {
+                    'blue': 'fas fa-user-tie',
+                    'green': 'fas fa-user-graduate',
+                    'purple': 'fas fa-robot',
+                    'orange': 'fas fa-smile'
+                };
+                const iconClass = avatarIconMap[aiConfig.role_settings.avatar_id] || 'fas fa-user-tie';
+                aiAvatarEl.className = `${iconClass} text-primary`;
+            }
+        }
+
+        function goToEndPage() {
+            closeTerminateModal();
+            const endPage = document.getElementById('page-end');
+            endPage.classList.remove('translate-y-full');
+            
+            // 模拟上传过程
+            simulateUpload();
+        }
+
+        // --- 3. 输入模式切换 ---
+        let isVoiceMode = true;
+        function toggleInputMode() {
+            const voiceUI = document.getElementById('voice-ui');
+            const textUI = document.getElementById('text-ui');
+            const icon = document.getElementById('mode-icon');
+            
+            if (isVoiceMode) {
+                // 切到文字
+                voiceUI.classList.add('hidden');
+                textUI.classList.remove('hidden');
+                textUI.classList.add('flex');
+                icon.className = 'fas fa-microphone text-xl'; // 图标变为麦克风
+                document.getElementById('text-input').focus();
+            } else {
+                // 切到语音
+                textUI.classList.add('hidden');
+                textUI.classList.remove('flex');
+                voiceUI.classList.remove('hidden');
+                icon.className = 'fas fa-keyboard text-xl'; // 图标变为键盘
+            }
+            isVoiceMode = !isVoiceMode;
+        }
+        
+        // --- 4. 语音通话切换 ---
+        let isVoiceCallActive = false;
+        function toggleVoiceCall() {
+            const voiceCallBtn = event.target.closest('button');
+            const voiceCallIcon = voiceCallBtn.querySelector('i');
+            
+            if (isVoiceCallActive) {
+                // 关闭语音通话
+                voiceCallBtn.classList.remove('text-primary', 'bg-blue-100');
+                voiceCallIcon.className = 'fas fa-phone';
+                showToast('语音通话已关闭', 'success');
+            } else {
+                // 开启语音通话
+                voiceCallBtn.classList.add('text-primary', 'bg-blue-100');
+                voiceCallIcon.className = 'fas fa-phone-slash';
+                showToast('语音通话已开启', 'success');
+                
+                // 切换到语音输入模式
+                if (!isVoiceMode) {
+                    toggleInputMode();
+                }
+                
+                // 确保AI使用语言进行提问（通过文本转语音实现）
+                enableAITextToSpeech();
+                
+                // 确保被访谈者可以通过语音方式进行回答
+                enableIntervieweeSpeechRecognition();
+            }
+            isVoiceCallActive = !isVoiceCallActive;
+        }
+        
+        // 启用AI文本转语音功能
+        function enableAITextToSpeech() {
+            // 检查浏览器是否支持语音合成
+            if ('speechSynthesis' in window) {
+                // 设置语音合成参数
+                const speechConfig = {
+                    lang: 'zh-CN',
+                    rate: 1.0,
+                    pitch: 1.0,
+                    volume: 1.0
+                };
+                
+                // 替换现有的appendAIMessage函数，添加文本转语音功能
+                const originalAppendAIMessage = window.appendAIMessage;
+                window.appendAIMessage = function(content) {
+                    // 调用原始函数显示消息
+                    originalAppendAIMessage(content);
+                    
+                    // 语音合成AI消息
+                    const utterance = new SpeechSynthesisUtterance(content);
+                    utterance.lang = speechConfig.lang;
+                    utterance.rate = speechConfig.rate;
+                    utterance.pitch = speechConfig.pitch;
+                    utterance.volume = speechConfig.volume;
+                    window.speechSynthesis.speak(utterance);
+                };
+                
+                console.log('AI文本转语音功能已启用');
+            } else {
+                console.warn('当前浏览器不支持语音合成功能');
+            }
+        }
+        
+        // 启用被访谈者语音识别功能
+        function enableIntervieweeSpeechRecognition() {
+            // 检查浏览器是否支持语音识别
+            const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+            if (SpeechRecognition) {
+                // 初始化语音识别
+                const recognition = new SpeechRecognition();
+                recognition.lang = 'zh-CN';
+                recognition.continuous = false;
+                recognition.interimResults = false;
+                
+                // 设置语音识别结果处理
+                recognition.onresult = function(event) {
+                    const transcript = event.results[0][0].transcript;
+                    console.log('语音识别结果:', transcript);
+                    
+                    // 自动发送识别结果作为被访谈者的回答
+                    appendUserMessage(transcript);
+                    callAIAPI(transcript);
+                };
+                
+                recognition.onerror = function(event) {
+                    console.error('语音识别错误:', event.error);
+                };
+                
+                // 替换现有的按住说话功能，使用语音识别
+                const holdBtn = document.getElementById('btn-hold-talk');
+                holdBtn.onmousedown = function() {
+                    console.log('开始语音识别');
+                    recognition.start();
+                    holdBtn.classList.add('recording', 'bg-blue-100', 'text-blue-700');
+                    document.getElementById('btn-hold-text').innerText = "松开 结束";
+                };
+                
+                holdBtn.onmouseup = holdBtn.onmouseleave = function() {
+                    console.log('停止语音识别');
+                    recognition.stop();
+                    holdBtn.classList.remove('recording', 'bg-blue-100', 'text-blue-700');
+                    document.getElementById('btn-hold-text').innerText = "按住 说话";
+                };
+                
+                console.log('被访谈者语音识别功能已启用');
+            } else {
+                console.warn('当前浏览器不支持语音识别功能');
+            }
+        }
+
+        // --- 4. 按住说话交互 ---
+        const holdBtn = document.getElementById('btn-hold-talk');
+        const holdText = document.getElementById('btn-hold-text');
+        const tip = document.getElementById('input-mode-tip');
+        let holdTimer;
+
+        // 触摸开始
+        holdBtn.addEventListener('touchstart', (e) => {
+            e.preventDefault();
+            holdBtn.classList.add('recording', 'bg-blue-100', 'text-blue-700');
+            holdText.innerText = "松开 结束";
+            tip.style.opacity = 1;
+            
+            // 模拟录音开始
+            holdTimer = setTimeout(() => {
+                // 长按逻辑...
+            }, 500);
+        });
+
+        // 触摸结束
+        holdBtn.addEventListener('touchend', async (e) => {
+            e.preventDefault();
+            holdBtn.classList.remove('recording', 'bg-blue-100', 'text-blue-700');
+            holdText.innerText = "按住 说话";
+            tip.style.opacity = 0;
+            clearTimeout(holdTimer);
+            
+            // 模拟发送语音
+            setTimeout(async () => {
+                appendUserMessage("（语音消息 5\"）", true);
+                await callAIAPI("（语音消息 5\"）");
+            }, 300);
+        });
+
+        // --- 5. 消息处理 ---
+        async function sendTextMessage() {
+            const input = document.getElementById('text-input');
+            const text = input.value.trim();
+            if(!text) return;
+            
+            // 显示用户消息
+            appendUserMessage(text);
+            input.value = '';
+            
+            // 调用真实的AI API
+            await callAIAPI(text);
+        }
+        
+        // 为文本输入框添加回车键发送功能
+        document.getElementById('text-input').addEventListener('keydown', function(e) {
+            if (e.key === 'Enter' && !e.shiftKey) {
+                e.preventDefault();
+                sendTextMessage();
+            }
+        });
+
+        function appendUserMessage(content, isVoice = false) {
+            const container = document.getElementById('chat-container');
+            const msgDiv = document.createElement('div');
+            msgDiv.className = 'flex gap-3 flex-row-reverse animate-fade-in';
+            
+            const bubbleContent = isVoice 
+                ? `<div class="flex items-center gap-2"><i class="fas fa-wifi rotate-90"></i> ${content}</div>`
+                : content;
+
+            msgDiv.innerHTML = `
+                <div class="w-8 h-8 rounded-full bg-blue-600 flex-shrink-0 flex items-center justify-center mt-1 text-white text-xs">我</div>
+                <div class="chat-bubble user">${bubbleContent}</div>
+            `;
+            container.appendChild(msgDiv);
+            container.scrollTo({ top: container.scrollHeight, behavior: 'smooth' });
+        }
+
+        function appendAIMessage(content) {
+            const container = document.getElementById('chat-container');
+            const msgDiv = document.createElement('div');
+            msgDiv.className = 'flex gap-3 animate-fade-in';
+            msgDiv.innerHTML = `
+                <div class="w-8 h-8 rounded-full bg-blue-100 flex-shrink-0 flex items-center justify-center mt-1">
+                    <!-- 图标替换：聊天头像 -->
+                    <i class="fas fa-user-tie text-primary text-xs"></i>
+                </div>
+                <div class="chat-bubble ai">${content}</div>
+            `;
+            container.appendChild(msgDiv);
+            container.scrollTo({ top: container.scrollHeight, behavior: 'smooth' });
+        }
+
+        function appendLoadingMessage() {
+            const container = document.getElementById('chat-container');
+            const loadingDiv = document.createElement('div');
+            loadingDiv.id = 'ai-loading';
+            loadingDiv.className = 'flex gap-3 animate-fade-in';
+            loadingDiv.innerHTML = `
+                <div class="w-8 h-8 rounded-full bg-blue-100 flex-shrink-0 flex items-center justify-center mt-1">
+                    <!-- 图标替换 -->
+                    <i class="fas fa-user-tie text-primary text-xs"></i>
+                </div>
+                <div class="chat-bubble ai text-gray-400">
+                    <i class="fas fa-circle-notch fa-spin"></i> 思考中...
+                </div>
+            `;
+            container.appendChild(loadingDiv);
+            container.scrollTo({ top: container.scrollHeight, behavior: 'smooth' });
+            return loadingDiv;
+        }
+
+        async function callAIAPI(content) {
+            // 显示加载状态
+            const loadingDiv = appendLoadingMessage();
+            
+            try {
+                // 调用真实的AI API
+                const response = await api.post('/api/chat/', {
+                    session_id: currentSessionId,
+                    content: content
+                });
+                
+                // 移除加载状态
+                loadingDiv.remove();
+                
+                // 处理API响应
+                const aiResponse = response.data || response;
+                const replyContent = aiResponse.reply || '抱歉，我暂时无法回答您的问题。';
+                
+                // 显示AI回复
+                appendAIMessage(replyContent);
+                
+                // 检查是否需要结束访谈
+                if (replyContent.includes('[END]')) {
+                    // 访谈结束，显示结束页面
+                    setTimeout(() => {
+                        goToEndPage();
+                    }, 2000);
+                }
+            } catch (error) {
+                // 移除加载状态
+                loadingDiv.remove();
+                
+                // 显示错误信息
+                console.error('AI API调用失败:', error);
+                appendAIMessage('抱歉，我刚才走神了，能请您再说一遍吗？');
+            }
+        }
+
+        function appendSystemMsg(text) {
+            const container = document.getElementById('chat-container');
+            const div = document.createElement('div');
+            div.className = 'text-center text-xs text-gray-400 my-4';
+            div.innerText = text;
+            container.appendChild(div);
+        }
+
+        // 页面加载完成后初始化会话
+        document.addEventListener('DOMContentLoaded', initSession);
+
+        // --- 6. 结束与上传模拟 ---
+        function confirmTerminate() {
+            document.getElementById('terminate-modal').classList.remove('hidden');
+            document.getElementById('terminate-modal').classList.add('flex');
+        }
+
+        function closeTerminateModal() {
+            document.getElementById('terminate-modal').classList.add('hidden');
+            document.getElementById('terminate-modal').classList.remove('flex');
+        }
+
+        function simulateUpload() {
+            const circle = document.getElementById('upload-circle');
+            const statusTitle = document.getElementById('status-title');
+            const statusDesc = document.getElementById('status-desc');
+            const statusIcon = document.getElementById('status-icon');
+            const uploadDiv = document.getElementById('upload-status');
+            const successDiv = document.getElementById('success-content');
+
+            // 动画进度
+            setTimeout(() => circle.style.strokeDashoffset = '180', 100);
+            setTimeout(() => circle.style.strokeDashoffset = '100', 800);
+            setTimeout(() => {
+                circle.style.strokeDashoffset = '0';
+                statusTitle.innerText = "保存成功！";
+                statusDesc.innerText = "即将跳转...";
+                statusIcon.className = "fas fa-check text-3xl text-success";
+            }, 1500);
+
+            // 切换到成功视图
+            setTimeout(() => {
+                uploadDiv.classList.add('hidden');
+                successDiv.classList.remove('hidden');
+                successDiv.classList.add('flex');
+                
+                // 更新结束语，从AI配置中获取
+                const closingTextEl = document.querySelector('#success-content .text-sm.text-gray-600.italic');
+                if (closingTextEl) {
+                    const closingText = aiConfig?.role_settings?.closing_text || "您的回答非常有见地！特别是关于实习经历的部分，对我们的研究帮助很大。祝您未来职业发展顺利！";
+                    closingTextEl.textContent = `"${closingText}"`;
+                }
+            }, 2500);
+        }
+        
+        function closeWindow() {
+            if(confirm("确定要离开页面吗？")) {
+                window.close();
+                // 某些浏览器不允许脚本关闭非脚本打开的窗口，提示用户手动关闭
+                document.body.innerHTML = "<div class='flex h-screen items-center justify-center text-gray-500'>您现在可以安全关闭此浏览器窗口。</div>";
+            }
+        }
+        
+        // 打开分享链接模态框
+        function openShareModal() {
+            const shareModal = document.getElementById('share-modal');
+            const shareLinkInput = document.getElementById('share-link-input');
+            if (shareModal && shareLinkInput) {
+                // 设置分享链接
+                shareLinkInput.value = window.location.href;
+                // 显示模态框
+                shareModal.classList.remove('hidden');
+                shareModal.classList.add('flex');
+            }
+        }
+        
+        // 关闭分享链接模态框
+        function closeShareModal() {
+            const shareModal = document.getElementById('share-modal');
+            if (shareModal) {
+                shareModal.classList.add('hidden');
+                shareModal.classList.remove('flex');
+            }
+        }
+        
+        // 复制分享链接
+        async function copyShareLink() {
+            const shareLinkInput = document.getElementById('share-link-input');
+            if (shareLinkInput) {
+                try {
+                    // 复制链接到剪贴板
+                    await navigator.clipboard.writeText(shareLinkInput.value);
+                    showToast("链接已复制到剪贴板");
+                    // 关闭模态框
+                    closeShareModal();
+                } catch (error) {
+                    console.error('复制链接失败:', error);
+                    showToast("复制链接失败，请手动复制");
+                }
+            }
+        }
+    </script>
+</body>
+</html>

@@ -1,0 +1,80 @@
+
+
+services:
+  db:
+    image: postgres:15-alpine  # 使用轻量级且稳定的 PostgreSQL 15 版本
+    container_name: interview_db_container
+    restart: always
+    environment:
+      POSTGRES_USER: admin     # 数据库用户名
+      POSTGRES_PASSWORD: Password123  # 数据库密码 (开发环境简单点没事)
+      POSTGRES_DB: interview_agent_db # 默认创建的数据库名
+    ports:
+      - "5432:5432"  # 将容器内部的5432端口映射到你Mac的5432端口
+    volumes:
+      - ./pg_data:/var/lib/postgresql/data # 【重要】把数据挂载到你本地，防止重启丢失
+    networks:
+      - interview_network
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U admin -d interview_agent_db"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+
+  redis:
+    image: redis:7-alpine
+    container_name: interview_redis_container
+    restart: always
+    ports:
+      - "6379:6379"
+    volumes:
+      - ./redis_data:/data
+      - ./redis.conf:/usr/local/etc/redis/redis.conf
+    command: redis-server /usr/local/etc/redis/redis.conf
+    networks:
+      - interview_network
+
+  app:
+    build: .
+    container_name: interview_app_container
+    restart: always
+    environment:
+      - DATABASE_URL=postgresql+asyncpg://admin:Password123@db:5432/interview_agent_db
+      - REDIS_URL=redis://:Password123@redis:6379/0
+    ports:
+      - "8000:8000"
+    depends_on:
+      - db
+      - redis
+    networks:
+      - interview_network
+    volumes:
+      - ./app/static:/app/app/static
+      - ./app/logs:/app/app/logs
+
+  web:
+    image: nginx:alpine
+    container_name: interview_web_container
+    restart: always
+    ports:
+      - "80:80"
+    depends_on:
+      - app
+    networks:
+      - interview_network
+    volumes:
+      - ./nginx.conf:/etc/nginx/nginx.conf:ro
+      - ./frontend:/usr/share/nginx/html:ro
+
+networks:
+  interview_network:
+    driver: bridge
+
+# 1. 停止并删除容器 (包括数据卷 -v)
+# docker-compose down -v
+
+# 2. 重新启动所有服务
+# docker-compose up -d
+
+# 3. 构建并启动所有服务
+# docker-compose up -d --build

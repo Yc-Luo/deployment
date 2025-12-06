@@ -1,0 +1,328 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <title>提纲编辑 - AI访谈智能体</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    
+    <!-- 引入全局工具函数 -->
+    <script src="global.js"></script>
+    <!-- 引入认证工具类 -->
+    <script src="auth.js"></script>
+    <!-- 引入API请求封装 -->
+    <script src="api.js"></script>
+
+    <style>
+        .question-item { border-left: 3px solid transparent; transition: all 0.2s; }
+        .question-item:focus-within { border-left-color: #2563eb; background-color: #f8fafc; }
+        .dynamic-textarea { resize: none; overflow: hidden; transition: all 0.2s; }
+        .followup-textarea { resize: none; overflow: hidden; transition: all 0.2s; }
+    </style>
+</head>
+<body class="bg-gray-50 min-h-screen flex flex-col">
+
+    <!-- 导航栏 -->
+    <header class="bg-white border-b sticky top-0 z-50 shadow-sm">
+        <div class="max-w-5xl mx-auto px-6 h-16 flex justify-between items-center">
+            <div class="flex items-center gap-4">
+                <button onclick="window.history.back()" class="w-10 h-10 rounded-lg hover:bg-gray-100 flex items-center justify-center transition-colors">
+                    <i class="fas fa-arrow-left text-gray-600"></i>
+                </button>
+                <span class="text-xl font-bold text-gray-800"><i class="fas fa-edit text-blue-600 mr-2"></i>创建提纲</span>
+            </div>
+            <div class="flex items-center gap-4">
+                <span id="user-display" class="text-sm text-gray-500"></span>
+                <button id="save-btn" class="bg-blue-600 text-white px-5 py-2 rounded-lg font-bold hover:bg-blue-700 transition-all shadow-md active:scale-95">
+                    保存
+                </button>
+                <button id="next-btn" class="bg-gray-200 text-gray-800 px-5 py-2 rounded-lg font-bold hover:bg-gray-300 transition-all shadow-md active:scale-95">
+                    下一步
+                </button>
+            </div>
+        </div>
+    </header>
+
+    <!-- 主内容 -->
+    <main class="flex-1 max-w-5xl mx-auto w-full px-6 py-8">
+        <div class="bg-white rounded-xl shadow-sm p-6 mb-6 border border-gray-200">
+            <label class="block text-sm font-bold text-gray-700 mb-2">提纲标题 <span class="text-red-500">*</span></label>
+            <input type="text" id="outline-title" class="w-full px-4 py-2 border rounded-lg focus:border-blue-500 outline-none font-bold text-lg" placeholder="例如：2024年用户需求调研">
+            
+            <label class="block text-sm font-bold text-gray-700 mt-4 mb-2">描述</label>
+            <input type="text" id="outline-desc" class="w-full px-4 py-2 border rounded-lg focus:border-blue-500 outline-none" placeholder="简述访谈目的...">
+        </div>
+
+        <div id="modules-container" class="space-y-6"></div>
+
+        <div class="mt-8 text-center">
+            <button onclick="addModule()" class="bg-white border-2 border-dashed border-gray-300 text-gray-500 px-8 py-3 rounded-xl hover:border-blue-500 hover:text-blue-600 transition-all font-bold">
+                <i class="fas fa-plus-circle mr-2"></i> 添加新模块
+            </button>
+        </div>
+    </main>
+
+    <script>
+        // 1. 初始化
+        Auth.requireAuth();
+        // 确保 DOM 元素存在再赋值，防止报错
+        const userDisplay = document.getElementById('user-display');
+        if (userDisplay) userDisplay.innerText = Auth.getUsername() || '用户';
+
+        // 2. 动态调整textarea高度
+        function autoResize(textarea) {
+            textarea.style.height = 'auto';
+            textarea.style.height = textarea.scrollHeight + 'px';
+        }
+
+        // 3. 动态调整textarea宽度
+        function autoResizeWidth(textarea) {
+            // 创建一个临时元素来测量文本宽度
+            const temp = document.createElement('span');
+            temp.style.visibility = 'hidden';
+            temp.style.position = 'absolute';
+            temp.style.whiteSpace = 'nowrap';
+            temp.style.font = window.getComputedStyle(textarea).font;
+            temp.style.padding = window.getComputedStyle(textarea).padding;
+            temp.textContent = textarea.value || textarea.placeholder;
+            document.body.appendChild(temp);
+            
+            // 计算宽度，添加一些额外空间
+            const width = temp.offsetWidth + 40;
+            document.body.removeChild(temp);
+            
+            // 设置最小宽度和最大宽度
+            const minWidth = 120;
+            const maxWidth = 300;
+            textarea.style.width = Math.max(minWidth, Math.min(maxWidth, width)) + 'px';
+        }
+
+        // 使用全局的getUrlParam函数，不再重复定义
+
+        // 5. 获取单个提纲详情
+        async function fetchOutlineDetail(outlineId) {
+            try {
+                const data = await api.get(`/outlines/${outlineId}`);
+                return data.id ? data : null;
+            } catch (e) {
+                console.error('获取提纲详情失败:', e);
+                // 更友好的错误提示
+                if (e.message.includes('404') || e.message.includes('Not Found')) {
+                    showToast(`获取提纲详情失败: 提纲ID ${outlineId} 不存在，请检查链接是否正确`, 'error');
+                } else {
+                    showToast(`获取提纲详情失败: ${e.message}`, 'error');
+                }
+                return null;
+            }
+        }
+
+        let currentOutline = {
+            title: '', description: '',
+            modules: [{ id: Date.now(), title: '基本信息', questions: [{ id: Date.now()+1, content: '', is_key_question: false, follow_up_directions: [''] }] }]
+        };
+
+        // 6. 初始化：检查URL参数，加载现有提纲
+        async function init() {
+            const outlineId = getUrlParam('outlineId');
+            if (outlineId) {
+                savedOutlineId = outlineId;
+                const outlineData = await fetchOutlineDetail(outlineId);
+                if (outlineData) {
+                    currentOutline = {
+                        ...outlineData,
+                        modules: outlineData.modules.map(module => ({
+                            ...module,
+                            questions: module.questions.map(question => ({
+                                ...question,
+                                follow_up_directions: question.follow_up_directions || ['']
+                            }))
+                        }))
+                    };
+                    // 设置表单值
+                    document.getElementById('outline-title').value = currentOutline.title;
+                    document.getElementById('outline-desc').value = currentOutline.description || '';
+                }
+            }
+            render();
+        }
+
+        // 页面加载完成后初始化
+        document.addEventListener('DOMContentLoaded', init);
+
+        // 2. 渲染逻辑
+        function render() {
+            const container = document.getElementById('modules-container');
+            if (!container) return;
+            container.innerHTML = '';
+            
+            currentOutline.modules.forEach((mod, mIdx) => {
+                const modHtml = `
+                    <div class="bg-white rounded-xl shadow-sm border border-gray-200 overflow-hidden">
+                        <div class="bg-gray-50 px-6 py-3 border-b flex justify-between items-center">
+                            <input type="text" value="${mod.title}" class="bg-transparent font-bold text-gray-700 outline-none" oninput="currentOutline.modules[${mIdx}].title = this.value">
+                            <button onclick="removeModule(${mIdx})" class="text-gray-400 hover:text-red-500"><i class="fas fa-trash"></i></button>
+                        </div>
+                        <div class="p-6 space-y-4">
+                            ${mod.questions.map((q, qIdx) => `
+                                <div class="question-item pl-4 flex gap-3">
+                                    <span class="text-xs font-bold text-gray-400 mt-3">Q${qIdx+1}</span>
+                                    <div class="flex-1">
+                                        <div class="flex items-start gap-2">
+                                            <textarea rows="1" class="flex-1 border-b focus:border-blue-500 outline-none py-2 dynamic-textarea" placeholder="输入问题..." oninput="currentOutline.modules[${mIdx}].questions[${qIdx}].content = this.value; autoResize(this)">${q.content}</textarea>
+                                            <button onclick="removeQuestion(${mIdx}, ${qIdx})" class="text-red-400 hover:text-red-600 w-6 h-6 flex items-center justify-center rounded-full bg-red-50 hover:bg-red-100 transition-colors mt-1">
+                                                <i class="fas fa-times text-xs"></i>
+                                            </button>
+                                        </div>
+                                        <div class="mt-2">
+                                            <div class="flex items-center gap-2 text-sm text-gray-500">
+                                                <label class="flex items-center gap-1 cursor-pointer">
+                                                    <input type="checkbox" ${q.is_key_question ? 'checked' : ''} onchange="currentOutline.modules[${mIdx}].questions[${qIdx}].is_key_question = this.checked"> 关键问题
+                                                </label>
+                                            </div>
+                                            <div class="mt-2 space-y-2">
+                                                ${q.follow_up_directions.map((direction, dIdx) => `
+                                                    <div class="flex items-center gap-2">
+                                                        <button onclick="addFollowUpDirection(${mIdx}, ${qIdx}, ${dIdx})" class="text-primary hover:text-blue-700 w-6 h-6 flex items-center justify-center rounded-full bg-blue-50 hover:bg-blue-100 transition-colors">+</button>
+                                                        <textarea rows="1" class="bg-transparent border-b outline-none text-xs followup-textarea flex-1" placeholder="+ 追问方向" oninput="currentOutline.modules[${mIdx}].questions[${qIdx}].follow_up_directions[${dIdx}] = this.value; autoResize(this); autoResizeWidth(this)">${direction}</textarea>
+                                                        <button onclick="removeFollowUpDirection(${mIdx}, ${qIdx}, ${dIdx})" class="text-grey-400 hover:text-grey-600 w-6 h-6 flex items-center justify-center rounded-full bg-grey-50 hover:bg-grey-100 transition-colors">
+                                                            <i class="fas fa-times text-xs"></i>
+                                                        </button>
+                                                    </div>
+                                                `).join('')}
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+                            `).join('')}
+                            <button onclick="addQuestion(${mIdx})" class="w-full py-2 border border-dashed rounded text-gray-400 hover:text-blue-500 hover:border-blue-500 text-sm">+ 添加问题</button>
+                        </div>
+                    </div>`;
+                container.insertAdjacentHTML('beforeend', modHtml);
+            });
+            
+            // 渲染完成后调整所有textarea大小
+            setTimeout(() => {
+                // 调整问题输入框高度
+                document.querySelectorAll('.dynamic-textarea').forEach(textarea => {
+                    autoResize(textarea);
+                });
+                // 调整追问方向输入框高度和宽度
+                document.querySelectorAll('.followup-textarea').forEach(textarea => {
+                    autoResize(textarea);
+                    autoResizeWidth(textarea);
+                });
+            }, 0);
+        }
+
+        // 3. 数据操作
+        window.addModule = () => { currentOutline.modules.push({ title: '新模块', questions: [{ content: '', is_key_question: false, follow_up_directions: [''] }] }); render(); };
+        window.removeModule = (i) => { if(confirm('确定删除?')) { currentOutline.modules.splice(i, 1); render(); } };
+        window.addQuestion = (i) => { currentOutline.modules[i].questions.push({ content: '', is_key_question: false, follow_up_directions: [''] }); render(); };
+        window.removeQuestion = (m, q) => { currentOutline.modules[m].questions.splice(q, 1); render(); };
+        window.addFollowUpDirection = (m, q, d) => {
+            // 在当前追问方向后面添加一个新的追问方向
+            currentOutline.modules[m].questions[q].follow_up_directions.splice(d + 1, 0, '');
+            render();
+        };
+        window.removeFollowUpDirection = (m, q, d) => {
+            // 如果只有一个追问方向，不允许删除
+            if (currentOutline.modules[m].questions[q].follow_up_directions.length <= 1) {
+                return;
+            }
+            // 删除当前追问方向
+            currentOutline.modules[m].questions[q].follow_up_directions.splice(d, 1);
+            render();
+        };
+
+        // 4. 保存提交
+        let savedOutlineId = null; // 保存已保存的提纲ID
+        
+        // 保存按钮点击事件
+            document.getElementById('save-btn').onclick = async function() {
+            const btn = this;
+            const title = document.getElementById('outline-title').value;
+            if(!title) return showToast('请输入标题', 'error');
+            
+            currentOutline.title = title;
+            currentOutline.description = document.getElementById('outline-desc').value;
+            
+            // 过滤掉空的追问方向，并移除不需要的id字段
+            const outlineToSave = {
+                title: currentOutline.title,
+                description: currentOutline.description,
+                modules: currentOutline.modules.map(module => ({
+                    title: module.title,
+                    questions: module.questions.map(question => ({
+                        content: question.content,
+                        is_key_question: question.is_key_question,
+                        follow_up_directions: question.follow_up_directions.filter(direction => direction.trim() !== '')
+                    }))
+                }))
+            };
+            
+            btn.disabled = true; btn.innerText = '保存中...';
+            
+            try {
+                let method = 'POST';
+                let url = `/outlines/`;
+                
+                // 如果已经有提纲ID，使用PUT请求更新
+                if (savedOutlineId) {
+                    method = 'PUT';
+                    url = `/outlines/${savedOutlineId}`;
+                }
+
+                // 发送请求，使用统一的 api 对象
+                const result = await api.request(url, {
+                    method: method,
+                    body: outlineToSave
+                });
+                
+                // 处理响应，获取实际的提纲数据
+                const savedOutline = result.data || result;
+                
+                if (!savedOutline.id) {
+                    throw new Error('保存失败：无法获取提纲ID');
+                }
+                
+                savedOutlineId = savedOutline.id;
+                showToast(`保存成功！ID: ${savedOutline.id}`);
+            } catch(e) {
+                console.error('Save error:', e);
+                // 显示更详细的错误信息
+                const errorMsg = e.message || '未知错误';
+                showToast(`保存失败：${errorMsg}`, 'error');
+                console.error('完整错误信息:', e);
+            } finally {
+                btn.disabled = false; btn.innerText = '保存';
+            }
+        };
+        
+        // 下一步按钮点击事件
+        document.getElementById('next-btn').onclick = function() {
+            if (!savedOutlineId) {
+                showToast('请先保存提纲', 'error');
+                return;
+            }
+            
+            // 获取 projectId 参数
+            const projectId = getUrlParam('projectId');
+            
+            // 构建跳转 URL，同时传递 outlineId 和 projectId
+            let url = `P-AI_CONFIG.html?outlineId=${savedOutlineId}`;
+            if (projectId) {
+                url += `&projectId=${projectId}`;
+            }
+            
+            if (window.location.protocol === 'blob:' || window.location.href.includes('scf.usercontent.goog')) {
+                showToast(`请手动打开 ${url}`);
+            } else {
+                window.location.href = url;
+            }
+        };
+        
+
+
+    </script>
+</body>
+</html>

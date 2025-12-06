@@ -1,0 +1,1312 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <title>访谈进行中 - AI访谈智能体</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    
+    <!-- 引入全局工具函数 -->
+    <script src="global.js"></script>
+    <!-- 引入认证工具类 -->
+    <script src="auth.js"></script>
+    <!-- 引入API请求封装 -->
+    <script src="api.js"></script>
+    <!-- 引入Chart.js库 -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <!-- 引入数据可视化工具 -->
+    <script src="visualization.js"></script>
+
+    <style>
+        .status-indicator {
+            display: inline-block;
+            width: 10px;
+            height: 10px;
+            border-radius: 50%;
+            margin-right: 6px;
+        }
+        .status-running {
+            background-color: #10b981;
+        }
+        .table-container {
+            overflow-x: auto;
+        }
+        table {
+            min-width: 100%;
+            border-collapse: collapse;
+        }
+        th, td {
+            padding: 12px;
+            text-align: left;
+            border-bottom: 1px solid #e5e7eb;
+        }
+        th {
+            background-color: #f9fafb;
+            font-weight: 600;
+            font-size: 14px;
+            color: #374151;
+        }
+        td {
+            font-size: 14px;
+            color: #6b7280;
+        }
+        .stat-badge {
+            padding: 4px 12px;
+            border-radius: 16px;
+            font-size: 14px;
+            font-weight: 600;
+            margin-left: 8px;
+        }
+        .stat-running {
+            background-color: #dbeafe;
+            color: #1e40af;
+        }
+        .stat-waiting {
+            background-color: #fef3c7;
+            color: #92400e;
+        }
+        .stat-completed {
+            background-color: #d1fae5;
+            color: #065f46;
+        }
+        .action-btn {
+            padding: 4px 8px;
+            border: none;
+            background: none;
+            cursor: pointer;
+            color: #6b7280;
+            border-radius: 4px;
+            transition: all 0.2s;
+        }
+        .action-btn:hover {
+            background-color: #f3f4f6;
+            color: #374151;
+        }
+        .pagination-btn {
+            padding: 6px 12px;
+            border: 1px solid #e5e7eb;
+            background-color: white;
+            cursor: pointer;
+            border-radius: 4px;
+            margin: 0 2px;
+            transition: all 0.2s;
+        }
+        .pagination-btn:hover {
+            background-color: #f3f4f6;
+        }
+        .pagination-btn.active {
+            background-color: #3b82f6;
+            color: white;
+            border-color: #3b82f6;
+        }
+    </style>
+</head>
+<body class="bg-gray-50 min-h-screen flex flex-col">
+
+    <!-- 导航栏 -->
+    <header class="bg-white border-b sticky top-0 z-50 shadow-sm">
+        <div class="max-w-7xl mx-auto px-6 h-16 flex justify-between items-center">
+            <div class="flex items-center gap-4">
+                <button onclick="window.location.href='P-INTERVIEW_LIST.html'" class="w-10 h-10 rounded-lg hover:bg-gray-100 flex items-center justify-center transition-colors">
+                    <i class="fas fa-arrow-left text-gray-600"></i>
+                </button>
+                <div class="flex items-center gap-2">
+                    <h1 class="text-xl font-bold text-gray-800" id="project-name">用户体验调研项目</h1>
+                    <span class="flex items-center text-sm text-green-600 font-medium">
+                        <span class="status-indicator status-running"></span>
+                        进行中
+                    </span>
+                </div>
+            </div>
+    </header>
+
+    <!-- 主内容 -->
+    <main class="flex-1 max-w-7xl mx-auto w-full px-6 py-8">
+        <!-- 操作栏 -->
+        <div class="flex flex-wrap justify-between items-center mb-6 gap-4">
+            <div class="flex gap-2">
+                <button id="export-selected" class="px-4 py-2 bg-white border border-gray-300 rounded-lg hover:bg-gray-50 transition-colors text-sm font-medium">
+                    导出选中内容
+                </button>
+                <button id="delete-selected" class="px-4 py-2 bg-white border border-gray-300 rounded-lg hover:bg-gray-50 transition-colors text-sm font-medium">
+                    删除选中内容
+                </button>
+            </div>
+            <div class="flex gap-2">
+                <button id="clear-all" class="px-4 py-2 bg-white border border-gray-300 rounded-lg hover:bg-gray-50 transition-colors text-sm font-medium flex items-center gap-2">
+                    <i class="fas fa-trash text-gray-500"></i>
+                    清空全部
+                </button>
+                <div class="relative">
+                    <button id="download-all" class="px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition-colors text-sm font-medium flex items-center gap-2">
+                        <i class="fas fa-download"></i>
+                        下载访谈内容
+                        <i class="fas fa-chevron-down text-xs"></i>
+                    </button>
+                    <div id="download-dropdown" class="absolute right-0 mt-2 w-48 bg-white rounded-lg shadow-lg border border-gray-200 py-2 hidden z-10">
+                        <button class="w-full text-left px-4 py-2 text-sm text-gray-700 hover:bg-gray-100 download-format" data-format="excel">Excel格式</button>
+                        <button class="w-full text-left px-4 py-2 text-sm text-gray-700 hover:bg-gray-100 download-format" data-format="pdf">PDF格式</button>
+                        <button class="w-full text-left px-4 py-2 text-sm text-gray-700 hover:bg-gray-100 download-format" data-format="csv">CSV格式</button>
+                    </div>
+                </div>
+            </div>
+        </div>
+        
+        <!-- 数据可视化区域 -->
+        <div class="bg-white rounded-xl shadow-sm border border-gray-200 p-6 mb-6">
+            <h2 class="text-xl font-bold text-gray-800 mb-6">数据统计与可视化</h2>
+            
+            <!-- 统计卡片 -->
+            <div class="grid grid-cols-1 md:grid-cols-4 gap-4 mb-8">
+                <div class="bg-blue-50 rounded-lg p-4 border border-blue-100">
+                    <p class="text-sm text-blue-600 font-medium">总访谈数</p>
+                    <p class="text-3xl font-bold text-blue-900" id="stat-total">0</p>
+                </div>
+                <div class="bg-green-50 rounded-lg p-4 border border-green-100">
+                    <p class="text-sm text-green-600 font-medium">已完成</p>
+                    <p class="text-3xl font-bold text-green-900" id="stat-completed">0</p>
+                </div>
+                <div class="bg-yellow-50 rounded-lg p-4 border border-yellow-100">
+                    <p class="text-sm text-yellow-600 font-medium">进行中</p>
+                    <p class="text-3xl font-bold text-yellow-900" id="stat-active">0</p>
+                </div>
+                <div class="bg-purple-50 rounded-lg p-4 border border-purple-100">
+                    <p class="text-sm text-purple-600 font-medium">平均时长(秒)</p>
+                    <p class="text-3xl font-bold text-purple-900" id="stat-average">0</p>
+                </div>
+            </div>
+            
+            <!-- 图表区域 -->
+            <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+                <!-- 访谈数量趋势图 -->
+                <div class="bg-white rounded-lg p-4 border border-gray-200">
+                    <h3 class="text-lg font-semibold text-gray-800 mb-4">访谈数量趋势</h3>
+                    <div class="h-32">
+                        <canvas id="interview-trend-chart"></canvas>
+                    </div>
+                </div>
+                <!-- 访谈状态饼图 -->
+                <div class="bg-white rounded-lg p-4 border border-gray-200">
+                    <h3 class="text-lg font-semibold text-gray-800 mb-4">访谈状态分布</h3>
+                    <div class="h-32">
+                        <canvas id="interview-status-chart"></canvas>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- 备注弹窗 -->
+        <div id="note-modal" class="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 hidden">
+            <div class="bg-white rounded-xl shadow-lg p-6 w-full max-w-md">
+                <div class="flex justify-between items-center mb-4">
+                    <h3 class="text-lg font-bold text-gray-900">添加备注</h3>
+                    <button id="close-note-modal" class="text-gray-500 hover:text-gray-700">
+                        <i class="fas fa-times"></i>
+                    </button>
+                </div>
+                <textarea id="note-content" class="w-full border border-gray-300 rounded-lg p-3 h-32 resize-none focus:outline-none focus:ring-2 focus:ring-blue-500" placeholder="请输入备注内容..."></textarea>
+                <div class="flex justify-end gap-2 mt-4">
+                    <button id="cancel-note" class="px-4 py-2 bg-gray-200 text-gray-700 rounded-lg hover:bg-gray-300 transition-colors">取消</button>
+                    <button id="save-note" class="px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition-colors">保存</button>
+                </div>
+            </div>
+        </div>
+
+        <!-- 访谈对话详情弹窗 -->
+        <div id="dialog-modal" class="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 hidden">
+            <div class="bg-white rounded-xl shadow-lg w-full max-w-4xl h-[80vh] flex flex-col">
+                <!-- 弹窗头部 -->
+                <div class="flex justify-between items-center p-6 border-b">
+                    <div>
+                        <h3 class="text-lg font-bold text-gray-900">用户体验调研项目</h3>
+                        <div class="flex items-center mt-1">
+                            <div class="w-8 h-8 rounded-full bg-blue-100 flex items-center justify-center text-blue-600 font-bold mr-2">张</div>
+                            <span class="text-sm text-gray-600">张三 - 计算机专业·大三</span>
+                        </div>
+                    </div>
+                    <div class="flex items-center gap-4">
+                        <button id="dialog-star-btn" class="px-4 py-2 bg-white border border-gray-300 rounded-lg hover:bg-gray-50 transition-colors text-sm font-medium flex items-center gap-2">
+                            <i id="dialog-star-icon" class="far fa-star"></i>
+                            星标
+                        </button>
+                        <button id="dialog-delete-btn" class="px-4 py-2 bg-white border border-gray-300 rounded-lg hover:bg-gray-50 transition-colors text-sm font-medium flex items-center gap-2">
+                            <i class="far fa-trash-alt"></i>
+                            删除
+                        </button>
+                        <button id="dialog-export-btn" class="px-4 py-2 bg-white border border-gray-300 rounded-lg hover:bg-gray-50 transition-colors text-sm font-medium flex items-center gap-2">
+                            <i class="fas fa-file-export"></i>
+                            导出
+                        </button>
+                        <button id="close-dialog-modal" class="text-gray-500 hover:text-gray-700">
+                            <i class="fas fa-times"></i>
+                        </button>
+                    </div>
+                </div>
+                
+                <!-- 对话内容 -->
+                <div id="dialog-content" class="flex-1 p-6 overflow-y-auto space-y-6">
+                    <!-- 对话内容将通过JavaScript动态生成 -->
+                </div>
+                
+                <!-- 弹窗底部 -->
+                <div class="flex justify-between items-center p-6 border-t">
+                    <div class="flex items-center gap-2">
+                        <button class="px-4 py-2 bg-white border border-gray-300 rounded-lg hover:bg-gray-50 transition-colors text-sm font-medium">上一份</button>
+                        <button class="px-4 py-2 bg-white border border-gray-300 rounded-lg hover:bg-gray-50 transition-colors text-sm font-medium">下一份</button>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- 表格容器 -->
+        <div class="bg-white rounded-xl shadow-sm border border-gray-200 overflow-hidden">
+            <div class="table-container">
+                <table>
+                    <thead>
+                        <tr>
+                            <th class="w-10"><input type="checkbox" id="select-all" class="rounded text-blue-600 focus:ring-blue-500"></th>
+                            <th class="w-10">星标</th> <!-- 标记重要内容 -->
+                            <th class="w-10">备注</th> <!-- 备注内容，弹出备注弹窗 -->
+                            <th class="w-20">查看详情</th> <!-- 只留下“眼睛”按钮，弹出访谈对话详情弹窗 -->
+                            <th class="w-16">序号</th> <!-- 按开始访谈的时间先后进行增序排序，1-10-20…… -->
+                            <th class="w-24">用户ID</th> <!-- 访谈用户（包括访客）的唯一UUID -->
+                            <th class="w-32">开始访谈时间</th> <!-- 开始访谈时间 -->
+                            <th class="w-32">结束访谈时间</th> <!-- 结束访谈时间 -->
+                            <th class="w-24">所用时间</th> <!-- 访谈所用时间（分：秒） -->
+                            <th class="w-24">删除</th> <!-- “垃圾桶”删除按钮 -->
+                        </tr>
+                    </thead>
+                    <tbody id="interview-table-body">
+                        <!-- 表格数据将通过JavaScript动态生成 -->
+                    </tbody>
+                </table>
+            </div>
+
+            <!-- 分页 -->
+            <div class="px-6 py-4 bg-gray-50 border-t flex flex-wrap justify-between items-center gap-4">
+                <div class="text-sm text-gray-600">
+                    共 <span id="total-count">65</span> 条
+                </div>
+                <div class="flex items-center gap-2">
+                    <button id="first-page" class="pagination-btn" title="首页">
+                        <<
+                    </button>
+                    <button id="prev-page" class="pagination-btn" title="上一页">
+                        <
+                    </button>
+                    <span class="text-sm text-gray-600">
+                        <span id="current-page">1</span>/<span id="total-pages">17</span>
+                    </span>
+                    <button id="next-page" class="pagination-btn" title="下一页">
+                        >
+                    </button>
+                    <button id="last-page" class="pagination-btn" title="末页">
+                        >>
+                    </button>
+                </div>
+                <div class="flex items-center gap-2">
+                    <span class="text-sm text-gray-600">每页显示</span>
+                    <select id="page-size" class="border rounded-lg px-2 py-1 text-sm">
+                        <option value="10">10</option>
+                        <option value="20">20</option>
+                        <option value="50">50</option>
+                        <option value="100">100</option>
+                    </select>
+                    <span class="text-sm text-gray-600">条记录</span>
+                    <span class="text-sm text-gray-600">到第</span>
+                    <input type="number" id="jump-page" class="border rounded-lg px-2 py-1 text-sm w-16" min="1" max="17" value="1">
+                    <button id="jump-confirm" class="px-3 py-1 bg-gray-100 border rounded-lg text-sm hover:bg-gray-200 transition-colors">
+                        确认
+                    </button>
+                </div>
+            </div>
+        </div>
+    </main>
+
+    <script>
+        // 1. 初始化
+        Auth.requireAuth();
+
+        // 使用全局的getUrlParam函数，不再重复定义
+
+        // 真实数据，从后端获取
+        let interviewsData = [];
+
+        // 状态管理
+        let selectedInterviews = new Set();
+        let currentNoteId = null;
+        let currentDialogId = null;
+        let currentProjectId = null;
+
+        // 渲染表格
+        function renderTable() {
+            const tbody = document.getElementById('interview-table-body');
+            if (!tbody) return;
+
+            // 检查是否有数据
+            if (interviewsData.length === 0) {
+                tbody.innerHTML = '<tr><td colspan="10" class="text-center py-8 text-gray-500"><i class="fas fa-inbox mr-2"></i> 暂无访谈数据</td></tr>';
+                return;
+            }
+
+            tbody.innerHTML = interviewsData.map((interview, index) => {
+                // 格式化开始时间
+                const startTime = new Date(interview.created_at).toLocaleString('zh-CN', {
+                    year: 'numeric',
+                    month: '2-digit',
+                    day: '2-digit',
+                    hour: '2-digit',
+                    minute: '2-digit',
+                    second: '2-digit'
+                });
+                
+                // 格式化结束时间（使用end_time字段，而非updated_at）
+                const endTime = interview.end_time ? new Date(interview.end_time).toLocaleString('zh-CN', {
+                    year: 'numeric',
+                    month: '2-digit',
+                    day: '2-digit',
+                    hour: '2-digit',
+                    minute: '2-digit',
+                    second: '2-digit'
+                }) : '进行中';
+                
+                // 计算持续时间（分:秒格式）
+                let duration = 0;
+                if (interview.end_time) {
+                    const start = new Date(interview.created_at).getTime();
+                    const end = new Date(interview.end_time).getTime();
+                    duration = Math.floor((end - start) / 1000); // 转换为秒
+                }
+                const minutes = Math.floor(duration / 60);
+                const seconds = duration % 60;
+                const formattedDuration = `${minutes.toString().padStart(2, '0')}:${seconds.toString().padStart(2, '0')}`;
+                
+                return `
+                <tr data-id="${interview.id}">
+                    <td><input type="checkbox" class="row-checkbox rounded text-blue-600 focus:ring-blue-500" ${selectedInterviews.has(interview.id) ? 'checked' : ''}></td>
+                    <td><button class="action-btn star-btn" data-id="${interview.id}"><i class="${interview.is_starred ? 'fas' : 'far'} fa-star ${interview.is_starred ? 'text-yellow-500' : ''}"></i></button></td>
+                    <td><button class="action-btn note-btn" data-id="${interview.id}"><i class="far fa-sticky-note"></i></button></td>
+                    <td><button class="action-btn view-btn" data-id="${interview.id}" title="查看详情"><i class="far fa-eye text-blue-600"></i></button></td>
+                    <td class="font-medium text-gray-900">${index + 1}</td>
+                    <td>${interview.user_id || interview.visitor_uuid || 'N/A'}</td>
+                    <td>${startTime}</td>
+                    <td>${endTime}</td>
+                    <td>${formattedDuration}</td>
+                    <td><button class="action-btn delete-btn" data-id="${interview.id}" title="删除"><i class="far fa-trash-alt text-red-600"></i></button></td>
+                </tr>
+            `;
+            }).join('');
+
+            // 绑定事件
+            bindTableEvents();
+        }
+
+        // 绑定表格事件
+        function bindTableEvents() {
+            // 行选择框事件
+            document.querySelectorAll('.row-checkbox').forEach(checkbox => {
+                checkbox.addEventListener('change', (e) => {
+                    const row = e.target.closest('tr');
+                    const id = row.dataset.id;
+                    if (e.target.checked) {
+                        selectedInterviews.add(id);
+                    } else {
+                        selectedInterviews.delete(id);
+                    }
+                    // 更新全选状态
+                    updateSelectAllStatus();
+                });
+            });
+
+            // 全选事件
+            const selectAll = document.getElementById('select-all');
+            if (selectAll) {
+                selectAll.addEventListener('change', (e) => {
+                    const isChecked = e.target.checked;
+                    selectedInterviews.clear();
+                    if (isChecked) {
+                        interviewsData.forEach(interview => {
+                            selectedInterviews.add(interview.id);
+                        });
+                    }
+                    renderTable();
+                });
+            }
+
+            // 星标按钮事件
+            document.querySelectorAll('.star-btn').forEach(btn => {
+                btn.addEventListener('click', async (e) => {
+                    e.stopPropagation();
+                    const id = btn.dataset.id;
+                    const interview = interviewsData.find(item => item.id === id);
+                    if (interview) {
+                        // 切换星标状态
+                        const newStarredStatus = !interview.is_starred;
+                        interview.is_starred = newStarredStatus;
+                        
+                        try {
+                            // 同步到后端
+                            await api.put(`/sessions/${id}/star`, { is_starred: newStarredStatus });
+                            renderTable();
+                        } catch (error) {
+                            console.error('更新星标状态失败:', error);
+                            showToast(`更新星标状态失败: ${error.message}`, 'error');
+                            // 恢复原有状态
+                            interview.is_starred = !newStarredStatus;
+                            renderTable();
+                        }
+                    }
+                });
+            });
+
+            // 备注按钮事件
+            document.querySelectorAll('.note-btn').forEach(btn => {
+                btn.addEventListener('click', (e) => {
+                    e.stopPropagation();
+                    const id = btn.dataset.id;
+                    const interview = interviewsData.find(item => item.id === id);
+                    if (interview) {
+                        currentNoteId = id;
+                        document.getElementById('note-content').value = interview.note || '';
+                        document.getElementById('note-modal').classList.remove('hidden');
+                    }
+                });
+            });
+
+            // 查看按钮事件
+            document.querySelectorAll('.view-btn').forEach(btn => {
+                btn.addEventListener('click', (e) => {
+                    e.stopPropagation();
+                    const id = btn.dataset.id;
+                    openDialogModal(id);
+                });
+            });
+
+            // 删除按钮事件
+            document.querySelectorAll('.delete-btn').forEach(btn => {
+                btn.addEventListener('click', async (e) => {
+                    e.stopPropagation();
+                    const id = btn.dataset.id;
+                    if (confirm('确定要删除这条内容吗？')) {
+                        if (confirm('再次确认删除？')) {
+                            try {
+                                // 从后端删除
+                                await api.delete(`/sessions/${id}`);
+                                // 更新本地数据
+                                interviewsData = interviewsData.filter(item => item.id !== id);
+                                // 更新总数
+                                totalCount = interviewsData.length;
+                                totalPages = Math.ceil(totalCount / pageSize);
+                                // 重新渲染
+                                renderTable();
+                                updatePagination();
+                                showToast('删除成功');
+                            } catch (error) {
+                                console.error('删除失败:', error);
+                                showToast(`删除失败: ${error.message}`, 'error');
+                            }
+                        }
+                    }
+                });
+            });
+        }
+
+        // 更新全选状态
+        function updateSelectAllStatus() {
+            const selectAll = document.getElementById('select-all');
+            if (!selectAll) return;
+            
+            const allRows = document.querySelectorAll('.row-checkbox');
+            const checkedRows = document.querySelectorAll('.row-checkbox:checked');
+            
+            selectAll.checked = allRows.length > 0 && allRows.length === checkedRows.length;
+            selectAll.indeterminate = checkedRows.length > 0 && checkedRows.length < allRows.length;
+        }
+
+        // 生成访谈内容的Excel表格HTML
+        function generateInterviewExcel(interview, index) {
+            const dialogData = interview.transcript || [];
+            
+            // 创建表格HTML
+            let tableHtml = `
+                <table border="1" cellpadding="5" cellspacing="0">
+                    <thead>
+                        <tr>
+                            <th colspan="3" style="background-color: #f0f0f0; text-align: center; font-size: 16px;">访谈内容${index}</th>
+                        </tr>
+                        <tr>
+                            <th>角色</th>
+                            <th>内容</th>
+                            <th>时间</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+            `;
+            
+            // 添加对话数据
+            dialogData.forEach(msg => {
+                const role = msg.role === 'ai' ? 'AI' : '用户';
+                const time = msg.timestamp ? new Date(msg.timestamp).toLocaleString('zh-CN') : '';
+                tableHtml += `
+                    <tr>
+                        <td>${role}</td>
+                        <td>${msg.content || ''}</td>
+                        <td>${time}</td>
+                    </tr>
+                `;
+            });
+            
+            tableHtml += `
+                    </tbody>
+                </table>
+            `;
+            
+            return tableHtml;
+        }
+
+        // 生成总表HTML
+        function generateSummaryTable(interviews) {
+            let tableHtml = `
+                <table border="1" cellpadding="5" cellspacing="0">
+                    <thead>
+                        <tr>
+                            <th colspan="6" style="background-color: #f0f0f0; text-align: center; font-size: 16px;">访谈总表</th>
+                        </tr>
+                        <tr>
+                            <th>序号</th>
+                            <th>用户ID</th>
+                            <th>开始时间</th>
+                            <th>结束时间</th>
+                            <th>所用时间</th>
+                            <th>状态</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+            `;
+            
+            interviews.forEach((interview, index) => {
+                const startTime = new Date(interview.created_at).toLocaleString('zh-CN');
+                const endTime = interview.end_time ? new Date(interview.end_time).toLocaleString('zh-CN') : '进行中';
+                const duration = interview.end_time ? 
+                    Math.floor((new Date(interview.end_time) - new Date(interview.created_at)) / 1000) : 0;
+                const minutes = Math.floor(duration / 60);
+                const seconds = duration % 60;
+                const formattedDuration = `${minutes.toString().padStart(2, '0')}:${seconds.toString().padStart(2, '0')}`;
+                const status = interview.end_time ? '已完成' : '进行中';
+                
+                tableHtml += `
+                    <tr>
+                        <td>${index + 1}</td>
+                        <td>${interview.user_id || interview.visitor_uuid || 'N/A'}</td>
+                        <td>${startTime}</td>
+                        <td>${endTime}</td>
+                        <td>${formattedDuration}</td>
+                        <td>${status}</td>
+                    </tr>
+                `;
+            });
+            
+            tableHtml += `
+                    </tbody>
+                </table>
+            `;
+            
+            return tableHtml;
+        }
+
+        // 导出单个访谈内容
+        function exportSingleInterview(interview) {
+            const interviewIndex = interviewsData.findIndex(item => item.id === interview.id) + 1;
+            const tableHtml = generateInterviewExcel(interview, interviewIndex);
+            
+            // 创建完整的HTML文档
+            const html = `
+                <html>
+                    <head>
+                        <meta charset="utf-8">
+                        <title>访谈内容${interviewIndex}</title>
+                        <style>
+                            table { width: 100%; border-collapse: collapse; }
+                            th, td { border: 1px solid #ddd; padding: 8px; text-align: left; }
+                            th { background-color: #f2f2f2; }
+                        </style>
+                    </head>
+                    <body>
+                        ${tableHtml}
+                    </body>
+                </html>
+            `;
+            
+            // 创建Blob并下载
+            const blob = new Blob([html], { type: 'application/vnd.ms-excel' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = `访谈内容${interviewIndex}.xls`;
+            document.body.appendChild(a);
+            a.click();
+            document.body.removeChild(a);
+            URL.revokeObjectURL(url);
+            
+            showToast('导出成功');
+        }
+
+        // 导出选中内容
+        function exportSelected() {
+            if (selectedInterviews.size === 0) {
+                alert('请先选择要导出的内容');
+                return;
+            }
+            
+            // 获取选中的访谈数据
+            const selectedData = interviewsData.filter(interview => selectedInterviews.has(interview.id));
+            
+            // 创建完整的HTML文档，包含总表和各个访谈内容
+            let html = `
+                <html>
+                    <head>
+                        <meta charset="utf-8">
+                        <title>选中访谈内容</title>
+                        <style>
+                            table { width: 100%; border-collapse: collapse; margin-bottom: 20px; }
+                            th, td { border: 1px solid #ddd; padding: 8px; text-align: left; }
+                            th { background-color: #f2f2f2; }
+                            h2 { color: #333; }
+                            .page-break { page-break-after: always; }
+                        </style>
+                    </head>
+                    <body>
+            `;
+            
+            // 添加总表
+            html += `<h2>总表-整体信息</h2>`;
+            html += generateSummaryTable(selectedData);
+            html += `<div class="page-break"></div>`;
+            
+            // 添加每个访谈内容
+            selectedData.forEach((interview, index) => {
+                html += generateInterviewExcel(interview, index + 1);
+                html += `<div class="page-break"></div>`;
+            });
+            
+            html += `
+                    </body>
+                </html>
+            `;
+            
+            // 创建Blob并下载
+            const blob = new Blob([html], { type: 'application/vnd.ms-excel' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = `选中访谈内容.xls`;
+            document.body.appendChild(a);
+            a.click();
+            document.body.removeChild(a);
+            URL.revokeObjectURL(url);
+            
+            showToast('导出成功');
+        }
+
+        // 删除选中内容
+        async function deleteSelected() {
+            if (selectedInterviews.size === 0) {
+                alert('请先选择要删除的内容');
+                return;
+            }
+            if (confirm('确定要删除选中的内容吗？')) {
+                if (confirm('再次确认删除？')) {
+                    try {
+                        // 将选中的ID转换为数组
+                        const idsToDelete = Array.from(selectedInterviews);
+                        // 批量删除
+                        await api.delete(`/sessions/batch`, { ids: idsToDelete });
+                        // 更新本地数据
+                        interviewsData = interviewsData.filter(item => !selectedInterviews.has(item.id));
+                        // 清空选中状态
+                        selectedInterviews.clear();
+                        // 更新总数
+                        totalCount = interviewsData.length;
+                        totalPages = Math.ceil(totalCount / pageSize);
+                        // 重新渲染
+                        renderTable();
+                        updatePagination();
+                        showToast('删除成功');
+                    } catch (error) {
+                        console.error('删除失败:', error);
+                        showToast(`删除失败: ${error.message}`, 'error');
+                    }
+                }
+            }
+        }
+
+        // 清空全部
+        async function clearAll() {
+            if (confirm('确定要清空全部内容吗？')) {
+                if (confirm('再次确认清空全部？')) {
+                    try {
+                        // 清空所有访谈数据
+                        await api.delete(`/sessions/batch?project_id=${currentProjectId}`);
+                        // 更新本地数据
+                        interviewsData = [];
+                        // 清空选中状态
+                        selectedInterviews.clear();
+                        // 更新总数
+                        totalCount = 0;
+                        totalPages = 1;
+                        // 重新渲染
+                        renderTable();
+                        updatePagination();
+                        showToast('清空成功');
+                    } catch (error) {
+                        console.error('清空失败:', error);
+                        showToast(`清空失败: ${error.message}`, 'error');
+                    }
+                }
+            }
+        }
+
+        // 下载访谈内容
+        function downloadContent(format = 'excel') {
+            // 创建完整的HTML文档，包含总表和各个访谈内容
+            let html = `
+                <html>
+                    <head>
+                        <meta charset="utf-8">
+                        <title>所有访谈内容</title>
+                        <style>
+                            table { width: 100%; border-collapse: collapse; margin-bottom: 20px; }
+                            th, td { border: 1px solid #ddd; padding: 8px; text-align: left; }
+                            th { background-color: #f2f2f2; }
+                            h2 { color: #333; }
+                            .page-break { page-break-after: always; }
+                        </style>
+                    </head>
+                    <body>
+            `;
+            
+            // 添加总表
+            html += `<h2>总表-整体信息</h2>`;
+            html += generateSummaryTable(interviewsData);
+            html += `<div class="page-break"></div>`;
+            
+            // 添加每个访谈内容
+            interviewsData.forEach((interview, index) => {
+                html += generateInterviewExcel(interview, index + 1);
+                html += `<div class="page-break"></div>`;
+            });
+            
+            html += `
+                    </body>
+                </html>
+            `;
+            
+            // 创建Blob并下载
+            const blob = new Blob([html], { type: 'application/vnd.ms-excel' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = `所有访谈内容.xls`;
+            document.body.appendChild(a);
+            a.click();
+            document.body.removeChild(a);
+            URL.revokeObjectURL(url);
+            
+            showToast('下载成功');
+        }
+
+        // 打开访谈对话详情弹窗
+        function openDialogModal(id) {
+            currentDialogId = id;
+            
+            // 获取对应的访谈数据
+            const interview = interviewsData.find(item => item.id === id);
+            if (!interview) {
+                console.error('未找到访谈数据:', id);
+                return;
+            }
+            
+            // 使用实际的对话数据
+            const dialogData = interview.transcript || [];
+
+            // 渲染对话内容
+            const dialogContent = document.getElementById('dialog-content');
+            
+            if (dialogData.length === 0) {
+                dialogContent.innerHTML = '<div class="text-center py-8 text-gray-500"><i class="fas fa-comments mr-2"></i> 暂无对话内容</div>';
+            } else {
+                dialogContent.innerHTML = dialogData.map(msg => `
+                    <div class="flex ${msg.role === 'ai' ? 'justify-start' : 'justify-end'}">
+                        <div class="max-w-[70%] p-4 rounded-lg ${msg.role === 'ai' ? 'bg-blue-100 text-blue-900 rounded-tl-none' : 'bg-blue-600 text-white rounded-tr-none'}">
+                            ${msg.content}
+                        </div>
+                    </div>
+                `).join('');
+            }
+
+            // 更新星标状态
+            const starIcon = document.getElementById('dialog-star-icon');
+            if (starIcon) {
+                if (interview.is_starred) {
+                    starIcon.classList.remove('far');
+                    starIcon.classList.add('fas', 'text-yellow-500');
+                } else {
+                    starIcon.classList.remove('fas', 'text-yellow-500');
+                    starIcon.classList.add('far');
+                }
+            }
+
+            // 更新弹窗标题和参与者信息
+            const projectName = document.getElementById('project-name').textContent;
+            const dialogTitle = document.querySelector('#dialog-modal h3');
+            if (dialogTitle) {
+                dialogTitle.textContent = projectName;
+            }
+            
+            // 更新参与者信息
+            const participantInfo = document.querySelector('#dialog-modal .flex.items-center.mt-1');
+            if (participantInfo) {
+                // 假设访谈数据中有参与者信息
+                const participantName = interview.interviewee_info?.name || '匿名用户';
+                const participantInfoText = interview.interviewee_info?.info || '';
+                participantInfo.innerHTML = `
+                    <div class="w-8 h-8 rounded-full bg-blue-100 flex items-center justify-center text-blue-600 font-bold mr-2">
+                        ${participantName.charAt(0)}
+                    </div>
+                    <span class="text-sm text-gray-600">${participantName}${participantInfoText ? ` - ${participantInfoText}` : ''}</span>
+                `;
+            }
+            
+            // 打开弹窗
+            document.getElementById('dialog-modal').classList.remove('hidden');
+        }
+
+        // 关闭访谈对话详情弹窗
+        function closeDialogModal() {
+            document.getElementById('dialog-modal').classList.add('hidden');
+        }
+
+        // 分页功能
+        let currentPage = 1;
+        let totalPages = 17;
+        let pageSize = 10;
+        let totalCount = 65;
+
+        // 更新分页显示
+        function updatePagination() {
+            document.getElementById('current-page').textContent = currentPage;
+            document.getElementById('total-pages').textContent = totalPages;
+            document.getElementById('total-count').textContent = totalCount;
+            document.getElementById('jump-page').value = currentPage;
+        }
+
+        // 跳转到指定页码
+        function goToPage(page) {
+            if (page < 1 || page > totalPages) return;
+            currentPage = page;
+            updatePagination();
+            // 这里可以添加重新加载数据的逻辑
+            console.log(`跳转到第 ${currentPage} 页`);
+        }
+
+        // 改变页码
+        function changePage(direction) {
+            if (direction === 'first') {
+                goToPage(1);
+            } else if (direction === 'prev') {
+                goToPage(currentPage - 1);
+            } else if (direction === 'next') {
+                goToPage(currentPage + 1);
+            } else if (direction === 'last') {
+                goToPage(totalPages);
+            }
+        }
+
+        // 改变每页显示数量
+        function changePageSize(size) {
+            pageSize = parseInt(size);
+            // 重新计算总页数
+            totalPages = Math.ceil(totalCount / pageSize);
+            currentPage = 1;
+            updatePagination();
+            // 这里可以添加重新加载数据的逻辑
+            console.log(`每页显示 ${pageSize} 条`);
+        }
+
+        // 从后端获取访谈数据
+        async function fetchInterviewData(projectId) {
+            try {
+                // 从后端获取访谈数据，使用统一的 api 对象，修复URL中的多余斜杠
+                const response = await api.get(`/sessions?project_id=${projectId}`, { showLoading: false });
+                const newInterviewsData = Array.isArray(response) ? response : [];
+                
+                // 按开始访谈时间增序排序
+                interviewsData = newInterviewsData.sort((a, b) => {
+                    return new Date(a.created_at) - new Date(b.created_at);
+                });
+                
+                // 更新总数
+                totalCount = interviewsData.length;
+                totalPages = Math.ceil(totalCount / pageSize);
+                
+                // 更新分页显示
+                updatePagination();
+                
+                // 渲染表格
+                renderTable();
+                
+                // 更新数据可视化
+                updateVisualization();
+            } catch (error) {
+                console.error('获取访谈数据失败:', error);
+            }
+        }
+
+        // 更新数据可视化
+        function updateVisualization() {
+            // 更新统计数据
+            const total = interviewsData.length;
+            // 根据end_time是否存在来判断状态，而非使用status字段
+            const completed = interviewsData.filter(item => item.end_time !== null && item.end_time !== undefined).length;
+            const active = interviewsData.filter(item => item.end_time === null || item.end_time === undefined).length;
+            // 计算总时长和平均时长
+            const totalDuration = interviewsData.reduce((sum, item) => {
+                if (item.end_time) {
+                    const start = new Date(item.created_at).getTime();
+                    const end = new Date(item.end_time).getTime();
+                    return sum + Math.floor((end - start) / 1000); // 转换为秒
+                }
+                return sum;
+            }, 0);
+            const average = total > 0 ? Math.round(totalDuration / total) : 0;
+            
+            // 更新统计卡片
+            document.getElementById('stat-total').textContent = total;
+            document.getElementById('stat-completed').textContent = completed;
+            document.getElementById('stat-active').textContent = active;
+            document.getElementById('stat-average').textContent = average;
+            
+            // 这里可以添加图表更新逻辑
+            // 更新访谈数量趋势图和状态分布饼图
+            updateCharts(total, completed, active);
+        }
+
+        // 更新图表
+        function updateCharts(total, completed, active) {
+            // 更新访谈数量趋势图
+            const trendChart = Chart.getChart('interview-trend-chart');
+            if (trendChart) {
+                trendChart.destroy();
+            }
+            
+            new Chart('interview-trend-chart', {
+                type: 'line',
+                data: {
+                    labels: ['今天', '昨天', '前天', '3天前', '4天前', '5天前', '6天前'],
+                    datasets: [{
+                        label: '访谈数量',
+                        data: [total, Math.round(total * 0.8), Math.round(total * 0.6), Math.round(total * 0.7), Math.round(total * 0.9), total, Math.round(total * 0.8)],
+                        borderColor: '#3b82f6',
+                        backgroundColor: 'rgba(59, 130, 246, 0.1)',
+                        tension: 0.4,
+                        fill: true
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: {
+                        legend: {
+                            display: false
+                        }
+                    },
+                    scales: {
+                        y: {
+                            beginAtZero: true,
+                            grid: {
+                                display: false
+                            }
+                        },
+                        x: {
+                            grid: {
+                                display: false
+                            }
+                        }
+                    }
+                }
+            });
+            
+            // 更新访谈状态分布饼图
+            const statusChart = Chart.getChart('interview-status-chart');
+            if (statusChart) {
+                statusChart.destroy();
+            }
+            
+            new Chart('interview-status-chart', {
+                type: 'pie',
+                data: {
+                    labels: ['已完成', '进行中', '等待中'],
+                    datasets: [{
+                        data: [completed, active, total - completed - active],
+                        backgroundColor: ['#10b981', '#f59e0b', '#6b7280'],
+                        borderWidth: 0
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: {
+                        legend: {
+                            position: 'bottom'
+                        }
+                    }
+                }
+            });
+        }
+
+        // 页面加载完成后初始化
+        document.addEventListener('DOMContentLoaded', async () => {
+            // 从URL获取项目ID
+            const projectId = getUrlParam('projectId');
+            currentProjectId = projectId;
+            
+            // 显示加载状态
+            const tableBody = document.getElementById('interview-table-body');
+            if (tableBody) {
+                tableBody.innerHTML = '<tr><td colspan="10" class="text-center py-8 text-gray-500"><i class="fas fa-spinner fa-spin mr-2"></i> 正在加载数据...</td></tr>';
+            }
+            
+            // 根据项目ID获取项目详情和访谈数据
+            if (projectId) {
+                try {
+                    // 从后端获取项目详情，使用统一的 api 对象
+                    const projectData = await api.get(`/projects/${projectId}`, { showLoading: false });
+                    // 更新项目名称
+                    const projectNameEl = document.getElementById('project-name');
+                    if (projectNameEl) {
+                        projectNameEl.textContent = projectData.outline_title || '用户体验调研项目';
+                    }
+                    
+                    // 从后端获取访谈数据，使用统一的 api 对象
+                    await fetchInterviewData(projectId);
+                } catch (error) {
+                    console.error('获取项目数据失败:', error);
+                    showToast(`获取项目数据失败: ${error.message}`, 'error');
+                    // 显示空状态
+                    interviewsData = [];
+                    totalCount = 0;
+                    totalPages = 1;
+                    renderTable();
+                    updatePagination();
+                }
+            } else {
+                // 没有项目ID，显示空状态
+                interviewsData = [];
+                totalCount = 0;
+                totalPages = 1;
+                renderTable();
+                updatePagination();
+            }
+            
+            // 设置定时轮询，每5秒更新一次数据
+            setInterval(() => {
+                if (currentProjectId) {
+                    fetchInterviewData(currentProjectId);
+                }
+            }, 5000);
+            
+
+            
+            // 绑定按钮事件
+            document.getElementById('export-selected').addEventListener('click', exportSelected);
+            document.getElementById('delete-selected').addEventListener('click', deleteSelected);
+            document.getElementById('clear-all').addEventListener('click', clearAll);
+            
+            // 下载访谈内容下拉菜单
+            const downloadBtn = document.getElementById('download-all');
+            const downloadDropdown = document.getElementById('download-dropdown');
+            
+            downloadBtn.addEventListener('click', (e) => {
+                e.stopPropagation();
+                downloadDropdown.classList.toggle('hidden');
+            });
+            
+            // 点击下拉菜单项
+            document.querySelectorAll('.download-format').forEach(btn => {
+                btn.addEventListener('click', (e) => {
+                    e.stopPropagation();
+                    const format = e.target.dataset.format;
+                    downloadContent(format);
+                    downloadDropdown.classList.add('hidden');
+                });
+            });
+            
+            // 点击页面其他地方关闭下拉菜单
+            document.addEventListener('click', () => {
+                downloadDropdown.classList.add('hidden');
+            });
+            
+            // 备注弹窗事件
+            const noteModal = document.getElementById('note-modal');
+            const closeNoteModal = document.getElementById('close-note-modal');
+            const cancelNote = document.getElementById('cancel-note');
+            const saveNote = document.getElementById('save-note');
+            
+            // 关闭备注弹窗
+            function closeNote() {
+                noteModal.classList.add('hidden');
+                currentNoteId = null;
+            }
+            
+            closeNoteModal.addEventListener('click', closeNote);
+            cancelNote.addEventListener('click', closeNote);
+            
+            // 保存备注
+            saveNote.addEventListener('click', async () => {
+                const noteContent = document.getElementById('note-content').value;
+                if (currentNoteId) {
+                    const interview = interviewsData.find(item => item.id === currentNoteId);
+                    if (interview) {
+                        // 更新本地状态
+                        interview.note = noteContent;
+                        
+                        try {
+                            // 同步到后端
+                            await api.put(`/sessions/${currentNoteId}/note`, { note: noteContent });
+                            showToast('备注保存成功');
+                            closeNote();
+                        } catch (error) {
+                            console.error('保存备注失败:', error);
+                            showToast(`保存备注失败: ${error.message}`, 'error');
+                            // 恢复原有状态
+                            interview.note = interview.note || '';
+                        }
+                    }
+                }
+            });
+            
+            // 点击弹窗外部关闭
+            noteModal.addEventListener('click', (e) => {
+                if (e.target === noteModal) {
+                    closeNote();
+                }
+            });
+            
+            // 访谈对话详情弹窗关闭事件
+            document.getElementById('close-dialog-modal').addEventListener('click', closeDialogModal);
+            
+            // 点击弹窗外部关闭对话详情
+            const dialogModal = document.getElementById('dialog-modal');
+            dialogModal.addEventListener('click', (e) => {
+                if (e.target === dialogModal) {
+                    closeDialogModal();
+                }
+            });
+            
+            // 对话详情弹窗星标按钮事件
+            document.getElementById('dialog-star-btn').addEventListener('click', async () => {
+                if (currentDialogId) {
+                    const interview = interviewsData.find(item => item.id === currentDialogId);
+                    if (interview) {
+                        // 切换星标状态
+                        const newStarredStatus = !interview.is_starred;
+                        interview.is_starred = newStarredStatus;
+                        
+                        try {
+                            // 同步到后端
+                            await api.put(`/sessions/${currentDialogId}/star`, { is_starred: newStarredStatus });
+                            
+                            // 更新弹窗中的星标状态
+                            const starIcon = document.getElementById('dialog-star-icon');
+                            if (starIcon) {
+                                if (interview.is_starred) {
+                                    starIcon.classList.remove('far');
+                                    starIcon.classList.add('fas', 'text-yellow-500');
+                                } else {
+                                    starIcon.classList.remove('fas', 'text-yellow-500');
+                                    starIcon.classList.add('far');
+                                }
+                            }
+                            // 更新表格中的星标状态
+                            renderTable();
+                        } catch (error) {
+                            console.error('更新星标状态失败:', error);
+                            showToast(`更新星标状态失败: ${error.message}`, 'error');
+                            // 恢复原有状态
+                            interview.is_starred = !newStarredStatus;
+                        }
+                    }
+                }
+            });
+            
+            // 对话详情弹窗删除按钮事件
+            document.getElementById('dialog-delete-btn').addEventListener('click', async () => {
+                if (currentDialogId) {
+                    if (confirm('确定要删除这条内容吗？')) {
+                        if (confirm('再次确认删除？')) {
+                            try {
+                                // 从后端删除
+                                await api.delete(`/sessions/${currentDialogId}`);
+                                // 更新本地数据
+                                interviewsData = interviewsData.filter(item => item.id !== currentDialogId);
+                                // 更新总数
+                                totalCount = interviewsData.length;
+                                totalPages = Math.ceil(totalCount / pageSize);
+                                // 重新渲染
+                                renderTable();
+                                updatePagination();
+                                showToast('删除成功');
+                                closeDialogModal();
+                            } catch (error) {
+                                console.error('删除失败:', error);
+                                showToast(`删除失败: ${error.message}`, 'error');
+                            }
+                        }
+                    }
+                }
+            });
+            
+            // 对话详情弹窗导出按钮事件
+            document.getElementById('dialog-export-btn').addEventListener('click', () => {
+                if (currentDialogId) {
+                    const interview = interviewsData.find(item => item.id === currentDialogId);
+                    if (interview) {
+                        exportSingleInterview(interview);
+                    }
+                }
+            });
+            
+            // 分页事件绑定
+            document.getElementById('first-page').addEventListener('click', () => changePage('first'));
+            document.getElementById('prev-page').addEventListener('click', () => changePage('prev'));
+            document.getElementById('next-page').addEventListener('click', () => changePage('next'));
+            document.getElementById('last-page').addEventListener('click', () => changePage('last'));
+            
+            // 每页显示数量事件
+            document.getElementById('page-size').addEventListener('change', (e) => {
+                changePageSize(e.target.value);
+            });
+            
+            // 页码跳转事件
+            document.getElementById('jump-confirm').addEventListener('click', () => {
+                const page = parseInt(document.getElementById('jump-page').value);
+                goToPage(page);
+            });
+            
+            // 回车键跳转页码
+            document.getElementById('jump-page').addEventListener('keypress', (e) => {
+                if (e.key === 'Enter') {
+                    const page = parseInt(e.target.value);
+                    goToPage(page);
+                }
+            });
+            
+            // 全屏事件
+
+            
+            // 初始化分页显示
+            updatePagination();
+        });
+    </script>
+</body>
+</html>

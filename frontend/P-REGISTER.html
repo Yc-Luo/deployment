@@ -1,0 +1,90 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <title>注册 - AI访谈智能体</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <!-- 引入全局工具函数 -->
+    <script src="global.js"></script>
+    <!-- 引入认证工具类 -->
+    <script src="auth.js"></script>
+    <!-- 引入API请求封装 -->
+    <script src="api.js"></script>
+</head>
+<body class="bg-gray-50 h-screen flex items-center justify-center">
+    <div class="bg-white p-8 rounded-2xl shadow-xl w-full max-w-md border border-gray-100">
+        <h1 class="text-2xl font-bold text-center mb-6">创建新账号</h1>
+        
+        <form id="register-form" class="space-y-4">
+            <div id="error-msg" class="hidden bg-red-50 text-red-500 text-sm p-3 rounded-lg"></div>
+            
+            <input type="text" id="username" class="w-full px-4 py-3 border rounded-xl outline-none focus:border-blue-500" placeholder="用户名" required>
+            <input type="email" id="email" class="w-full px-4 py-3 border rounded-xl outline-none focus:border-blue-500" placeholder="邮箱" required>
+            <input type="password" id="password" class="w-full px-4 py-3 border rounded-xl outline-none focus:border-blue-500" placeholder="密码" required>
+            
+            <button type="submit" id="submit-btn" class="w-full bg-gray-900 text-white py-3.5 rounded-xl font-bold hover:bg-black transition-all">注册并登录</button>
+        </form>
+        
+        <div class="mt-6 text-center text-sm text-gray-500">
+            已有账号? <a href="P-LOGIN.html" class="text-blue-600 font-bold hover:underline">直接登录</a>
+        </div>
+    </div>
+
+    <script>
+        document.getElementById('register-form').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const btn = document.getElementById('submit-btn');
+            const errorDiv = document.getElementById('error-msg');
+            
+            btn.disabled = true; btn.innerText = '注册中...';
+            errorDiv.classList.add('hidden');
+
+            try {
+                // 验证表单数据
+                const username = document.getElementById('username').value;
+                const email = document.getElementById('email').value;
+                const password = document.getElementById('password').value;
+                
+                if (!username || !email || !password) {
+                    throw new Error('请填写所有必填字段');
+                }
+                
+                if (!isValidEmail(email)) {
+                    throw new Error('请输入有效的邮箱地址');
+                }
+                
+                // 1. 注册
+                const registerData = await api.post('/auth/register', {
+                    username: username,
+                    email: email,
+                    password: password
+                }, {
+                    showLoading: false
+                });
+
+                // 2. 自动登录
+                const loginData = await api.post('/auth/login', {
+                    username: username,
+                    password: password
+                }, {
+                    showLoading: false
+                });
+                
+                Auth.setSession(loginData);
+                
+                if (window.location.protocol === 'blob:' || window.location.href.includes('scf.usercontent.goog')) {
+                    alert('注册成功！请手动打开 P-HOME.html');
+                } else {
+                    window.location.href = 'P-HOME.html';
+                }
+
+            } catch (error) {
+                errorDiv.innerText = error.message;
+                errorDiv.classList.remove('hidden');
+                btn.disabled = false; btn.innerText = '注册并登录';
+            }
+        });
+    </script>
+</body>
+</html>

